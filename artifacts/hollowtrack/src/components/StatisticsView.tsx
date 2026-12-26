@@ -525,7 +525,7 @@ export function StatisticsView({
                 name="Satz 1"
                 stroke={lineColors[0 % lineColors.length]}
                 strokeWidth={3}
-                dot={{ r: 4 }}
+                dot={{ r: 3.5 }}
                 activeDot={{ r: 6 }}
                 connectNulls={false}
               />
@@ -538,7 +538,7 @@ export function StatisticsView({
                 name="Satz 2"
                 stroke={lineColors[1 % lineColors.length]}
                 strokeWidth={3}
-                dot={{ r: 4 }}
+                dot={{ r: 3.5 }}
                 activeDot={{ r: 6 }}
                 connectNulls={false}
               />
@@ -551,7 +551,7 @@ export function StatisticsView({
                 name="Satz 3"
                 stroke={lineColors[2 % lineColors.length]}
                 strokeWidth={3}
-                dot={{ r: 4 }}
+                dot={{ r: 3.5 }}
                 activeDot={{ r: 6 }}
                 connectNulls={false}
               />
@@ -564,7 +564,7 @@ export function StatisticsView({
                 name="Gewicht"
                 stroke={lineColors[3 % lineColors.length]}
                 strokeWidth={3}
-                dot={{ r: 4 }}
+                dot={{ r: 3.5 }}
                 activeDot={{ r: 6 }}
                 connectNulls={false}
               />
@@ -579,7 +579,7 @@ export function StatisticsView({
                     name={trackerLabel(tracker)}
                     stroke={lineColors[index % lineColors.length]}
                     strokeWidth={3}
-                    dot={{ r: 4 }}
+                    dot={{ r: 3.5 }}
                     activeDot={{ r: 6 }}
                     connectNulls={false}
                   />

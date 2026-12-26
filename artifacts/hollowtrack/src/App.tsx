@@ -1,3 +1,4 @@
+import { useEffect as usePageEffect, useRef as usePageRef } from "react";
 import { Sun } from 'lucide-react';
 import { TimerSettings, Status } from './components/TrainingTools';
 import { TodaySettingsTree } from './components/TodaySettingsTree';
@@ -173,6 +174,29 @@ function Home() {
     useState('Selbsteinschätzung');
   const page: PageId = pageFromPath(location);
   const go = (next: PageId) => navigate(pathForPage(next));
+
+  const htPreviousPage = usePageRef(page);
+
+  usePageEffect(() => {
+    if (htPreviousPage.current === page) return;
+    htPreviousPage.current = page;
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const main = document.querySelector("main.app-main");
+    if (!main?.animate) return;
+
+    const animation = main.animate([
+      { opacity: 0.45, transform: "translateX(12px)" },
+      { opacity: 1, transform: "translateX(0)" }
+    ], {
+      duration: 280,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+    });
+
+    return () => animation.cancel();
+  }, [page]);
+
 
   const { ready, failed } = usePersistenceSync({
     structure,

@@ -3,7 +3,81 @@
 :root{color-scheme:dark;--background:216 72% 7%;--foreground:210 90% 97%;--card:214 53% 14%;--card-foreground:210 90% 97%;--border:213 32% 24%;--input:212 33% 29%;--primary:191 100% 73%;--primary-foreground:217 88% 9%;--secondary:214 43% 20%;--secondary-foreground:210 80% 92%;--muted:214 46% 18%;--muted-foreground:211 32% 74%;--accent:167 80% 70%;--destructive:351 95% 74%;--app-font-sans:Night,sans-serif;--cyan:#73e5ff}
 body{background:#030914;font-size:14px}
 .app-shell{isolation:isolate;position:relative;max-width:460px;margin:auto;min-height:100dvh;background:radial-gradient(ellipse at 98% 30%,#10274488,transparent 58%),#061122;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
-.app-shell:before{content:'';position:fixed;inset:0 auto auto 50%;transform:translateX(-50%);width:min(100%,460px);height:100dvh;background:linear-gradient(180deg,#04112744 0%,#04112700 17%,#04132636 24%,#041326b3 43%,#050e20 65%),linear-gradient(90deg,#030d1e 0%,#030d1e 35%,#041126ed 39%,#0413250a 51%),url(/hollowtrack-icon.png) right max(-16vw,-74px) top -5px/83% auto no-repeat;mask-image:linear-gradient(to bottom,transparent 0,black 6%,black min(46vw,211px),transparent min(79vw,360px));pointer-events:none;z-index:-1}
+
+/* HollowTrack 1.2.2 - Berglandschaft */
+.app-shell::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100vw, 460px);
+  height: min(66.66vw, 306.64px);
+  background:
+    linear-gradient(
+      90deg,
+      #061122 0%,
+      #061122e6 18%,
+      #06112288 38%,
+      #06112222 65%,
+      transparent 100%
+    ),
+    url("/hollowtrack-mountains.png")
+    center top / cover no-repeat;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black 0%,
+    black 55%,
+    #000d 66%,
+    #0008 79%,
+    #0003 91%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    black 0%,
+    black 55%,
+    #000d 66%,
+    #0008 79%,
+    #0003 91%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: -2;
+}
+
+/* HollowTrack 1.2.2 - Animierter Mann */
+.app-shell::after {
+  content: "";
+  position: fixed;
+  top: min(10vw, 46px);
+  left: 50%;
+  transform: translateX(5%);
+  width: min(43vw, 198px);
+  aspect-ratio: 268 / 324;
+  background:
+    url("/hollowtrack-man.gif")
+    center center / contain no-repeat;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black 0%,
+    black 65%,
+    #000c 77%,
+    #0005 90%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    black 0%,
+    black 65%,
+    #000c 77%,
+    #0005 90%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+
 .hero{height:min(56vw,228px);min-height:172px;padding:20px 4px 0;text-shadow:0 2px 12px #020e22}
 .brand{display:inline-flex;align-items:center;font-size:18px;font-weight:bold;letter-spacing:-.6px}
 .brand img{width:34px;border-radius:10px;margin-right:9px;box-shadow:0 0 0 1px #98e3ff4d}
@@ -178,3 +252,25 @@ body{background:#030914;font-size:14px}
 .app-shell .sport-pause-floating--running{border-color:#83e8ff}
 .app-shell .sport-pause-floating--done{border-color:#6deac6}
 .app-shell .sport-pause-floating--done strong{color:#8bf4d5}
+
+/* HollowTrack - ruhige Atmung */
+@keyframes hollowtrack-breathing {
+  0%, 100% {
+    transform: translateX(5%) scale(1, 1);
+  }
+  42% {
+    transform: translateX(5%) scale(1.012, 1.018);
+  }
+}
+
+.app-shell::after {
+  transform-origin: 50% 92%;
+  animation: hollowtrack-breathing 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell::after {
+    animation: none;
+  }
+}
