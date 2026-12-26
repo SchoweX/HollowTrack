@@ -1,3 +1,4 @@
+import { Activity, TrendingUp } from 'lucide-react';
 import { PlusStats } from './TrainingTools';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -38,10 +39,10 @@ type ChartRow = {
 const MAX_SELECTED_TRACKERS = 4;
 
 const lineColors = [
-  '#2f8477',
-  '#7b61a8',
-  '#c4773c',
-  '#4f78a8',
+  '#68e2ff',
+  '#b099ff',
+  '#ffbf80',
+  '#6deac6',
 ];
 
 const numericTypes = new Set([
@@ -197,7 +198,7 @@ export function StatisticsView({
       availableIds.has(id),
     );
 
-    if (stillAvailable.length !== selectedTrackerIds.length) {
+    if (stillAvailable.length !== selectedTrackerIds.length || (isSportCategory && !stillAvailable.length && availableTrackers.length)) {
       setSelectedTrackerIds(
         stillAvailable.length > 0
           ? stillAvailable
@@ -206,7 +207,7 @@ export function StatisticsView({
             : [],
       );
     }
-  }, [availableTrackers, selectedTrackerIds]);
+  }, [availableTrackers, selectedTrackerIds, isSportCategory]);
 
   const selectedTrackers = availableTrackers.filter((tracker) =>
     selectedTrackerIds.includes(tracker.id),
@@ -317,6 +318,17 @@ export function StatisticsView({
     sportSeries,
   ]);
 
+  const [comparisonDate,setComparisonDate] = useState('');
+  const comparisonDays = isSportCategory && selectedTrackers[0] ? [...filteredDays].filter(day =>
+    [1,2,3].some(n => { const v=day.messwerte?.[selectedTrackers[0].id+'::satz-'+n]; return v!==undefined && v!=='' && Number.isFinite(Number(v)); })
+  ).sort((a,b)=>b.datum.localeCompare(a.datum)) : [];
+  const comparisonDay = comparisonDays.find(day=>day.datum===comparisonDate) ?? comparisonDays[0];
+  const comparison = comparisonDay ? [1,2,3].map(n=>{
+    const v=comparisonDay.messwerte?.[selectedTrackers[0].id+'::satz-'+n];
+    return v===undefined || v==='' || !Number.isFinite(Number(v)) ? null : Number(v);
+  }) : [];
+  const maxSet = Math.max(1,...comparison.map(v=>v??0));
+
   const toggleTracker = (trackerId: string) => {
     if (isSportCategory) {
       setSelectedTrackerIds([trackerId]);
@@ -347,8 +359,7 @@ export function StatisticsView({
 
   return (
     <div className="statistics-view">
-      <div className="statistics-controls">
-        <div className="statistics-period">
+      <div className="statistics-period">
           <span className="field-label">Zeitraum</span>
 
           <div className="statistics-period__buttons">
@@ -375,6 +386,7 @@ export function StatisticsView({
           </div>
         </div>
 
+        <div className="statistics-controls">
         <label className="field">
           <span className="field__label">Kategorie</span>
 
@@ -418,70 +430,6 @@ export function StatisticsView({
       ) : null}
       </div>
 
-      {isSportCategory ? (
-        <fieldset className="statistics-sport-series">
-          <legend>Anzeigen</legend>
-
-          <div className="statistics-sport-series__options">
-            <label>
-              <input
-                type="checkbox"
-                checked={sportSeries.satz1}
-                onChange={(event) =>
-                  setSportSeries((current) => ({
-                    ...current,
-                    satz1: event.target.checked,
-                  }))
-                }
-              />
-              <span>Satz 1</span>
-            </label>
-
-            <label>
-              <input
-                type="checkbox"
-                checked={sportSeries.satz2}
-                onChange={(event) =>
-                  setSportSeries((current) => ({
-                    ...current,
-                    satz2: event.target.checked,
-                  }))
-                }
-              />
-              <span>Satz 2</span>
-            </label>
-
-            <label>
-              <input
-                type="checkbox"
-                checked={sportSeries.satz3}
-                onChange={(event) =>
-                  setSportSeries((current) => ({
-                    ...current,
-                    satz3: event.target.checked,
-                  }))
-                }
-              />
-              <span>Satz 3</span>
-            </label>
-
-            <label>
-              <input
-                type="checkbox"
-                checked={sportSeries.gewicht}
-                onChange={(event) =>
-                  setSportSeries((current) => ({
-                    ...current,
-                    gewicht: event.target.checked,
-                  }))
-                }
-              />
-              <span>Gewicht</span>
-            </label>
-          </div>
-        </fieldset>
-      ) : null}
-
       <fieldset className="statistics-tracker-picker">
         <legend>{isSportCategory ? 'Tracker' : 'Tracker auswählen'}</legend>
 
@@ -492,7 +440,7 @@ export function StatisticsView({
         </p>
 
         <div className="statistics-tracker-options">
-          {selectedCategory?.trackers.map((tracker) => {
+          {availableTrackers.map((tracker) => {
             const checked = selectedTrackerIds.includes(tracker.id);
             const selectionLimitReached =
               selectedTrackerIds.length >= MAX_SELECTED_TRACKERS;
@@ -528,14 +476,12 @@ export function StatisticsView({
       <section className="statistics-chart-card">
         <div className="statistics-chart-heading">
           <div>
-            <h2>Trackervergleich</h2>
+            <h2><TrendingUp size={19}/>{isSportCategory ? selectedTrackers[0]?.name ?? "Trackervergleich" : "Trackervergleich"}</h2>
             <p>{selectedCategory?.category.name}</p>
           </div>
 
           <span>
-            {isSportCategory
-              ? selectedTrackers[0]?.name ?? 'Kein Tracker'
-              : `${selectedTrackers.length} von ${MAX_SELECTED_TRACKERS}`}
+            {isSportCategory ? (sportSeries.gewicht ? 'Wdh. / kg' : 'Wiederholungen') : `${selectedTrackers.length} von ${MAX_SELECTED_TRACKERS}`}
           </span>
         </div>
 
@@ -549,9 +495,10 @@ export function StatisticsView({
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={chartData}
+                onClick={state => { if(state?.activePayload?.[0]?.payload?.datum) setComparisonDate(state.activePayload[0].payload.datum); }}
                 margin={{ top: 12, right: 18, left: -12, bottom: 4 }}
               >
-                <CartesianGrid strokeDasharray="4 4" />
+                <CartesianGrid vertical={false} stroke="#ffffff18" />
 
                 <XAxis
                   dataKey="beschriftung"
@@ -563,7 +510,7 @@ export function StatisticsView({
                   allowDecimals
                 />
 
-                <Tooltip
+                <Tooltip contentStyle={{background:"#0b1c32",border:"1px solid #a1ccff25",borderRadius:12,color:"#f5f8ff"}} itemStyle={{color:"#d4e5f6"}}
                   labelFormatter={(_, items) =>
                     items?.[0]?.payload?.datum ?? ''
                   }
@@ -647,7 +594,76 @@ export function StatisticsView({
             Zahlenwerte gespeichert.
           </p>
         )}
+      {isSportCategory ? (
+        <fieldset className="statistics-sport-series">
+          <legend>Anzeigen</legend>
+
+          <div className="statistics-sport-series__options">
+            <label>
+              <input
+                type="checkbox"
+                checked={sportSeries.satz1}
+                onChange={(event) =>
+                  setSportSeries((current) => ({
+                    ...current,
+                    satz1: event.target.checked,
+                  }))
+                }
+              />
+              <span>Satz 1</span>
+            </label>
+
+            <label>
+              <input
+                type="checkbox"
+                checked={sportSeries.satz2}
+                onChange={(event) =>
+                  setSportSeries((current) => ({
+                    ...current,
+                    satz2: event.target.checked,
+                  }))
+                }
+              />
+              <span>Satz 2</span>
+            </label>
+
+            <label>
+              <input
+                type="checkbox"
+                checked={sportSeries.satz3}
+                onChange={(event) =>
+                  setSportSeries((current) => ({
+                    ...current,
+                    satz3: event.target.checked,
+                  }))
+                }
+              />
+              <span>Satz 3</span>
+            </label>
+
+            <label>
+              <input
+                type="checkbox"
+                checked={sportSeries.gewicht}
+                onChange={(event) =>
+                  setSportSeries((current) => ({
+                    ...current,
+                    gewicht: event.target.checked,
+                  }))
+                }
+              />
+              <span>Gewicht</span>
+            </label>
+          </div>
+        </fieldset>
+      ) : null}
+
       </section>
+      {isSportCategory && comparisonDay && <section className="statistics-chart-card set-comparison">
+        <h2><Activity size={19}/>Satzvergleich</h2>
+        <label className="field"><span className="field__label">Training vom</span><select value={comparisonDay.datum} onChange={e=>setComparisonDate(e.target.value)}>{comparisonDays.map(day=><option key={day.datum} value={day.datum}>{formatChartDate(day.datum)}</option>)}</select></label>
+        {comparison.map((value,i)=><div className="comparison-row" key={i}><span>Satz {i+1}</span><div className="comparison-track"><div style={{width:((value??0)/maxSet*100)+'%',background:lineColors[i]}}/></div><b style={{color:lineColors[i]}}>{value??'–'}</b></div>)}
+      </section>}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import App from './App';
 
 import './index.css';
+import './night.css';
 
 createRoot(document.getElementById('root')!).render(<App />);
 

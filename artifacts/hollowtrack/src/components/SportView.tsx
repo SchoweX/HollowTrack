@@ -1,8 +1,9 @@
-import { Plus, useTimerTools, Status, timerConfig } from './TrainingTools';
+import { Plus, Status } from './TrainingTools';
+import { TrainingPauseTimer } from './TrainingPauseTimer';
 import type { Tagesdatensatz } from '../types';
 import { formatDate } from '../utils';
-import { useEffect, useMemo, useState } from 'react';
-import { Dumbbell, Pause, Play, Square } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Dumbbell } from 'lucide-react';
 
 import type { Struktur } from '../types';
 
@@ -89,15 +90,6 @@ const TRAININGSARTEN = [
   },
  ] as const;
 
-const AUTOMATISCHE_PAUSEN: Record<string, number> = {
-  Hypertrophie: 120,
-  Maximalkraft: 180,
-  Kraftausdauer: 60,
-  Techniktraining: 120,
-};
-
-const MANUELLE_PAUSEN = [30, 45, 60, 90, 120, 180, 240, 300];
-
 type SportViewProps = {
   structure: Struktur;
   date: string;
@@ -131,118 +123,15 @@ export function SportView({
   );
   const [selectedAreaId, setSelectedAreaId] = useState('');
   const [trainingsart, setTrainingsart] = useState(initialTrainingsart);
-  const [manualPauseSeconds, setManualPauseSeconds] = useState<number | ''>('');
-  const [pauseEndAt, setPauseEndAt] = useState<number | null>(null);
-  const [timerRemaining, setTimerRemaining] = useState(0);
-  const [timerDone, setTimerDone] = useState(false);
-  const [timerPaused, setTimerPaused] = useState(false);
-
   const day = days.find(d => d.datum === date);
   const completed = day?.ereignisse['sport-abgeschlossen'] === true ||
     (day?.ereignisse['sport-abgeschlossen'] === undefined && !!day?.ereignisse['sport-trainingsstufe']);
-  const [config] = useState(timerConfig);
-  const { prepare, ring } = useTimerTools(config);
   const change = (key:string,value:string) => {
     setValues(current => ({...current,[key]:value}));
     const id = key.split('::')[0];
     const weight = values[id+'::gewicht'];
     onSave(level,trainingsart,key,value,undefined,weight);
   };
-  const automaticPauseSeconds = trainingsart
-    ? config.pauses[trainingsart] ?? AUTOMATISCHE_PAUSEN[trainingsart]
-    : undefined;
-
-  const pauseSeconds =
-    automaticPauseSeconds ??
-    (typeof manualPauseSeconds === 'number'
-      ? manualPauseSeconds
-      : 0);
-
-  const formatPause = (seconds: number) => {
-    const minutes = Math.floor(seconds / 60);
-    const rest = seconds % 60;
-
-    return `${minutes}:${String(rest).padStart(2, '0')}`;
-  };
-
-  const startPauseTimer = () => {
-    if (!pauseSeconds) return;
-    prepare();
-
-    const secondsToRun =
-      timerPaused && timerRemaining > 0
-        ? timerRemaining
-        : pauseSeconds;
-
-    setTimerRemaining(secondsToRun);
-    setTimerDone(false);
-    setTimerPaused(false);
-    setPauseEndAt(Date.now() + secondsToRun * 1000);
-  };
-
-  const pausePauseTimer = () => {
-    if (pauseEndAt === null) return;
-
-    const remaining = Math.max(
-      0,
-      Math.ceil((pauseEndAt - Date.now()) / 1000),
-    );
-
-    setTimerRemaining(remaining);
-    setPauseEndAt(null);
-    setTimerPaused(remaining > 0);
-
-    if (remaining === 0) {
-      setTimerDone(true); ring();
-    }
-  };
-
-  const stopPauseTimer = () => {
-    setPauseEndAt(null);
-    setTimerRemaining(pauseSeconds);
-    setTimerPaused(false);
-    setTimerDone(false);
-  };
-
-  useEffect(() => {
-    if (pauseEndAt === null) return;
-
-    const updateTimer = () => {
-      const remaining = Math.max(
-        0,
-        Math.ceil((pauseEndAt - Date.now()) / 1000),
-      );
-
-      setTimerRemaining(remaining);
-
-      if (remaining === 0) {
-        setPauseEndAt(null);
-        setTimerPaused(false);
-        setTimerDone(true); ring();
-      }
-    };
-
-    updateTimer();
-
-    const interval = window.setInterval(updateTimer, 250);
-
-    return () => window.clearInterval(interval);
-  }, [pauseEndAt]);
-
-  useEffect(() => {
-    setPauseEndAt(null);
-    setTimerRemaining(0);
-    setTimerDone(false);
-    setTimerPaused(false);
-
-    if (
-      trainingsart &&
-      AUTOMATISCHE_PAUSEN[trainingsart] !== undefined
-    ) {
-      setManualPauseSeconds('');
-    }
-  }, [trainingsart]);
-
   const comparisonClass = (
     currentValue: string | undefined,
     previousValue: string | number | undefined,
@@ -366,122 +255,20 @@ export function SportView({
       {trainingsart ? (() => {
         const info = TRAININGSARTEN.find((item) => item.name === trainingsart);
         return info ? (
-          <div className="sport-training-info">
-            <strong>{info.name}</strong>
+          <details className="sport-training-info">
+            <summary>{info.name} · Trainingshinweise</summary>
             <div>Ziel: {info.ziel}</div>
             <div>Intensität: {info.intensitaet}</div>
             <div>Wiederholungen: {info.wiederholungen}</div>
             <div>Pause: {info.pause}</div>
             <div>Muskelversagen: {info.versagen}</div>
-          </div>
+          </details>
         ) : null;
       })() : null}
 
 
 
-      {trainingsart ? (
-        <div className="sport-pause-panel">
-          {automaticPauseSeconds !== undefined ? (
-            <div className="sport-pause-setting">
-              <span>Pausenzeit</span>
-              <strong>{formatPause(automaticPauseSeconds)}</strong>
-              <span className="sport-pause-setting__hint">
-                automatisch
-              </span>
-            </div>
-          ) : (
-            <label className="field sport-pause-selector">
-              <span className="field-label">Pausenzeit</span>
-              <select
-                className="field-input"
-                value={manualPauseSeconds}
-                onChange={(event) =>
-                  setManualPauseSeconds(
-                    event.target.value
-                      ? Number(event.target.value)
-                      : '',
-                  )
-                }
-              >
-                <option value="">Pausenzeit wählen</option>
-                {MANUELLE_PAUSEN.map((seconds) => (
-                  <option key={seconds} value={seconds}>
-                    {formatPause(seconds)} min
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
-
-        </div>
-      ) : null}
-
-      {pauseSeconds > 0 ? (
-        <div
-          className={`sport-pause-floating ${
-            pauseEndAt !== null
-              ? 'sport-pause-floating--running'
-              : timerDone
-                ? 'sport-pause-floating--done'
-                : ''
-          }`}
-        >
-          <span>
-            {timerDone
-              ? 'Pause beendet'
-              : timerPaused
-                ? 'Pausiert'
-                : 'Pause'}
-          </span>
-
-          <strong>
-            {formatPause(
-              pauseEndAt !== null || timerPaused
-                ? timerRemaining
-                : pauseSeconds,
-            )}
-          </strong>
-
-          <div className="sport-pause-floating__controls">
-            <button
-              type="button"
-              className="sport-pause-floating__control"
-              onClick={
-                pauseEndAt !== null
-                  ? pausePauseTimer
-                  : startPauseTimer
-              }
-              aria-label={
-                pauseEndAt !== null
-                  ? 'Pausentimer pausieren'
-                  : 'Pausentimer starten'
-              }
-              title={
-                pauseEndAt !== null
-                  ? 'Pause'
-                  : 'Start'
-              }
-            >
-              {pauseEndAt !== null ? (
-                <Pause size={18} />
-              ) : (
-                <Play size={18} />
-              )}
-            </button>
-
-            <button
-              type="button"
-              className="sport-pause-floating__control"
-              onClick={stopPauseTimer}
-              aria-label="Pausentimer stoppen"
-              title="Stop"
-            >
-              <Square size={17} />
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <TrainingPauseTimer trainingsart={trainingsart} />
 
       <div className="sport-level-selector">
         <span className="form-status">Trainingsstufe</span>
@@ -516,7 +303,7 @@ export function SportView({
                 return (
                   <div key={tracker.id} className="sport-tracker">
                     <span className="field-label sport-tracker__name">
-                      {tracker.name}
+                      <Dumbbell size={18}/>{tracker.name}
                     </span>
                       {tracker.trainingsgewichtAktiv === true ||
               tracker.trainingsgewicht !== undefined ? (
@@ -548,6 +335,7 @@ export function SportView({
 
                     {usesSets ? (
                       <div className="sport-tracker__sets">
+                        <div className="sport-set-row sport-set-row--head"><span>Satz</span><span>{tracker.einheit || "Wert"}</span><span>Zuletzt</span></div>
                         {Array.from({ length: setCount }, (_, index) => {
                           const setNumber = index + 1;
                           const setKey = `${tracker.id}::satz-${setNumber}`;
@@ -555,7 +343,7 @@ export function SportView({
                           return (
                             <div key={setKey} className="sport-set-row">
                               <span className="sport-set-row__label">
-                                {setNumber}. Satz:
+                                {setNumber}. Satz
                               </span>
 
                               <input
@@ -565,6 +353,7 @@ export function SportView({
                         )}`}
                                 type="number"
                                 inputMode="decimal"
+                                aria-label={tracker.name+" Satz "+setNumber}
                                 value={values[setKey] ?? ''}
                                 placeholder={
                                   tracker.einheit
@@ -577,11 +366,9 @@ export function SportView({
                               />
                       {previousValues[setKey] !== undefined ? (
                         <span className="sport-previous-value">
-                          letztes Mal: {previousValues[setKey]}
+                          {previousValues[setKey]}
                         </span>
-                      ) : null}
-                            
-
+                      ) : <span className="sport-previous-value">–</span>}
                     </div>
                           );
                         })}

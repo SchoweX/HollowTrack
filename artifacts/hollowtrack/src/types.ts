@@ -101,7 +101,7 @@ export type Tagesdatensatz = {
   erstelltAm: string;
   geaendertAm: string;
 };
-export type Sicherungsinfo = { letzteSicherung?: string; letzterImport?: string; chatImportiert?: boolean };
+export type Sicherungsinfo = { letzteSicherung?: string; letzterImport?: string; };
 export type ElementTyp = 'kategorie' | 'bereich' | 'tracker';
 export type ModalState =
   | { mode: 'create'; type: ElementTyp }

@@ -55,10 +55,10 @@ const defaultAreas: { category: string; areas: DefaultArea[] }[] = [
   {
     category: 'Körper & Gesundheit',
     areas: [
-      { name: 'Schlaf', trackers: [makeTracker('schlafdauer', 'Schlafdauer', 'Dezimalzahl', 'Messwert', 1, 'Stunden'), makeTracker('bettzeit-beginn', 'Beginn der Bettzeit', 'Uhrzeit', 'Messwert', 2), makeTracker('bettzeit-ende', 'Ende der Bettzeit', 'Uhrzeit', 'Messwert', 3), makeTracker('schlafqualitaet', 'subjektive Schlafqualität', 'Bewertung 0 bis 10', 'Messwert', 4), makeTracker('mirtazapin', 'Mirtazapin', 'Ja/Nein', 'Ereignis', 5)] },
+      { name: 'Schlaf', trackers: [makeTracker('schlafdauer', 'Schlafdauer', 'Dezimalzahl', 'Messwert', 1, 'Stunden'), makeTracker('bettzeit-beginn', 'Beginn der Bettzeit', 'Uhrzeit', 'Messwert', 2), makeTracker('bettzeit-ende', 'Ende der Bettzeit', 'Uhrzeit', 'Messwert', 3), makeTracker('schlafqualitaet', 'subjektive Schlafqualität', 'Bewertung 0 bis 10', 'Messwert', 4)] },
       { name: 'Wohlbefinden', trackers: [makeTracker('energie', 'Energie', 'Bewertung 0 bis 10', 'Messwert', 1), makeTracker('konzentration', 'Konzentration', 'Bewertung 0 bis 10', 'Messwert', 2), makeTracker('stimmung', 'Stimmung', 'Bewertung 0 bis 10', 'Messwert', 3)] },
       { name: 'Training & Aktivität', trackers: [makeTracker('training-durchgefuehrt', 'Training durchgeführt', 'Ja/Nein', 'Ereignis', 1), makeTracker('trainingsart', 'Trainingsart', 'Text', 'Ereignis', 2), makeTracker('trainingsstufe', 'Trainingsstufe', 'Auswahlliste', 'Ereignis', 3, undefined, ['keine', 'Stufe 1', 'Stufe 2', 'Stufe 3']), makeTracker('fahrradkilometer', 'Fahrradkilometer', 'Dezimalzahl', 'Messwert', 4, 'km')] },
-      { name: 'Ernährung', trackers: [makeTracker('bulletproof-coffee', 'Bulletproof Coffee', 'Zahl', 'Ereignis', 1, 'Portionen'), makeTracker('wildbeer-smoothie', 'Wildbeer-Protein-Smoothie', 'Ja/Nein', 'Ereignis', 2), makeTracker('hauptgericht', 'Hauptgericht', 'Auswahlliste', 'Ereignis', 3, undefined, ['keines', 'Gericht A', 'Gericht B', 'Gericht C', 'Gericht D']), makeTracker('anteil-hauptgericht', 'Anteil Hauptgericht', 'Dezimalzahl', 'Messwert', 4, 'Portionen'), makeTracker('zusaetzliche-lebensmittel', 'zusätzliche Lebensmittel', 'Mehrzeiliger Text', 'Ereignis', 5), makeTracker('zusaetzliche-kohlenhydrate', 'geschätzte zusätzliche Kohlenhydrate', 'Dezimalzahl', 'Messwert', 6, 'g')] },
+      { name: 'Ernährung', trackers: [makeTracker('hauptgericht', 'Hauptgericht', 'Text', 'Ereignis', 1), makeTracker('anteil-hauptgericht', 'Anteil Hauptgericht', 'Dezimalzahl', 'Messwert', 4, 'Portionen'), makeTracker('zusaetzliche-lebensmittel', 'zusätzliche Lebensmittel', 'Mehrzeiliger Text', 'Ereignis', 5), makeTracker('zusaetzliche-kohlenhydrate', 'geschätzte zusätzliche Kohlenhydrate', 'Dezimalzahl', 'Messwert', 6, 'g')] },
       { name: 'Hunger & Sättigung', trackers: [makeTracker('hunger-nach-essen', 'körperlicher Hunger nach dem Essen', 'Bewertung 0 bis 10', 'Messwert', 1), makeTracker('suessappetit-nach-essen', 'Süßappetit nach dem Essen', 'Bewertung 0 bis 10', 'Messwert', 2), makeTracker('saettigung-direkt', 'Sättigung direkt nach dem Essen', 'Bewertung 0 bis 10', 'Messwert', 3), makeTracker('spaeterer-hunger', 'späterer Hunger', 'Bewertung 0 bis 10', 'Messwert', 4)] },
       { name: 'Körperwerte', trackers: [] },
     ],
@@ -79,7 +79,7 @@ export function initialStructure(): Struktur {
       bereiche.push({ id: areaId, name: area.name, aktiv: true, position: areaIndex + 1, trackerIds: area.trackers.map((item) => item.id) });
             tracker.push(...area.trackers);
     });
-    kategorien.push({ id: categoryId, name: category.category, icon: categoryIndex ? 'Leaf' : 'ShieldCheck', aktiv: true, position: categoryIndex + 1, bereichIds: categoryAreaIds });
+    kategorien.push({ id: categoryId, name: category.category, ...(categoryIndex ? {} : {selbsteinschaetzungAktiv:true,selbsteinschaetzungName:'Tagebuch'}), icon: categoryIndex ? 'Leaf' : 'ShieldCheck', aktiv: true, position: categoryIndex + 1, bereichIds: categoryAreaIds });
   });
   return { version: 2, kategorien, bereiche, tracker, diaetModi: [], externeAnbindungen: clone(externalDefaults) };
 }
@@ -308,7 +308,7 @@ export function normalizeStructure(saved: unknown): Struktur {
     delete raw.ansichten;
 
     return organizePurposeCategories(
-      mergeStructure(base, raw as Struktur),
+      raw as Struktur,
     );
   }
 
@@ -341,5 +341,14 @@ export function normalizeStructure(saved: unknown): Struktur {
     );
   }
 
+  // Only for first launch. Do not inject a second sport category into saved profiles.
+  const sport = 'kategorie-sport';
+  const area = 'bereich-grunduebungen';
+  const exercises = [['liegestuetz', 'Liegestütze'], ['kniebeuge', 'Kniebeugen']].map(
+    ([id, name], i) => makeTracker(id, name, 'Zahl', 'Messwert', i + 1, 'Wdh.', undefined, 'saetze', 'training'),
+  );
+  base.tracker.push(...exercises);
+  base.bereiche.push({id: area, name:'Grundübungen', aktiv:true, position:1, trackerIds: exercises.map(t=>t.id)});
+  base.kategorien.push({id:sport, name:'Sport', icon:'Dumbbell', aktiv:true, zweck:'sport', position:3, bereichIds:[area]});
   return organizePurposeCategories(base);
 }

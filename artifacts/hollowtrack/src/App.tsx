@@ -1,3 +1,4 @@
+import { Sun } from 'lucide-react';
 import { TimerSettings, Status } from './components/TrainingTools';
 import { TodaySettingsTree } from './components/TodaySettingsTree';
 import { usePersistenceSync } from './usePersistenceSync';
@@ -14,11 +15,9 @@ import {
   saveBackupInfoData,
 } from './dataStore';
 import { createHistoryActions } from './historyActions';
-import { chatDays } from './chatImportData';
 import { createCategoryActions } from './categoryActions';
 import { pageFromPath, pathForPage } from './navigation';
 import { useAppNavigation } from './useAppNavigation';
-import { runtimeConfig } from './runtimeConfig';
 import { WebAppRouter } from './components/WebAppRouter';
 import { createBackup, serializeBackup, parseBackup, prepareBackupImport } from './backupService';
 import { normalizeStructure, mergeStructure, makeTracker } from './structureService';
@@ -46,7 +45,6 @@ import {
   Folder,
   FolderOpen,
   History,
-  Import,
   Leaf,
   Moon,
   Palette,
@@ -93,7 +91,7 @@ type NavItem = { id: PageId; label: string; icon: LucideIcon };
 
 
 const navigation: NavItem[] = [
-  { id: 'heute', label: 'Heute', icon: CalendarDays },
+  { id: 'heute', label: 'Heute', icon: Sun },
   { id: 'sport', label: 'Sport', icon: Dumbbell },
   { id: 'ernaehrung', label: 'Ernährung', icon: Utensils },
   { id: 'tracker', label: 'Tracker', icon: Activity },
@@ -549,10 +547,18 @@ function Home() {
     const importStructure = importPreview.struktur;
 
     setStructure(importStructure); setDays((current) => { const result = [...current]; importPreview.tage.forEach((incoming) => { const index = result.findIndex((item) => item.datum === incoming.datum); if (index < 0) result.push(incoming); else if (importDecisions[incoming.datum] === 'uebernehmen') result[index] = incoming; else if (importDecisions[incoming.datum] === 'zusammenfuehren') result[index] = mergeRecords(result[index], incoming); }); return result; }); setBackupInfo((current) => ({ ...current, letzterImport: new Date().toISOString() })); setImportPreview(null); setImportMessage('Import erfolgreich abgeschlossen.'); showSuccess('Daten wurden erfolgreich importiert.'); };
-  const importChatData = () => { if (backupInfo.chatImportiert) { setImportMessage('Die bisherigen Chatdaten wurden bereits importiert.'); return; } if (!browserDialogs.confirm('Möchtest du die beiden bisherigen Chatdaten jetzt einmalig importieren?')) return; const incoming = chatDays(structure); setDays((current) => [...current, ...incoming.filter((item) => !current.some((existing) => existing.datum === item.datum))]); setBackupInfo((current) => ({ ...current, chatImportiert: true, letzterImport: new Date().toISOString() })); showSuccess('Die beiden Chatdatensätze wurden einmalig importiert.'); };
 
   if (!ready) return <main className="app-main"><section className="module"><div className="skeleton" /></section></main>;
-  const today = <section className="module module--intro" id="heute" aria-labelledby="heute-titel"><p className="module__eyebrow">Persönliches Dashboard · {formatDate(localDate())}</p><h1 className="module__title" id="heute-titel">Heute</h1><p className="module__description">Erfasse deinen Tag Schritt für Schritt. Fehlende Werte bleiben leer und werden nicht automatisch ergänzt.</p><div className="intro-grid"><div className="intro-note"><ShieldCheck size={17} /><span>Deine Daten bleiben auf diesem Gerät.</span></div><div className="intro-note"><Activity size={17} /><span>{activeTrackerCount} aktive Tracker bereit.</span></div></div><div className="day-date-picker"><label className="field"><span className="field__label">Datum des Tages</span><input type="date" value={selectedDate} onChange={(event) => event.target.value && setSelectedDate(event.target.value)} /></label></div><DayForm key={selectedDate} structure={{
+
+  const day = new Date(selectedDate + 'T12:00:00');
+  const week = Array.from({length:7}, (_,i) => {
+    const d = new Date(day);
+    d.setDate(day.getDate() - (day.getDay()+6)%7 + i);
+    return d.toLocaleDateString('sv-SE');
+  });
+  const title = navigation.find(item => item.id === page)?.label;
+  const dated = ['heute','sport','ernaehrung'].includes(page);
+  const today = <section className="module module--intro" id="heute"><DayForm key={selectedDate} structure={{
   ...structure,
   kategorien: structure.kategorien.filter(
     (category) =>
@@ -570,9 +576,33 @@ function Home() {
   cycleCategoryIcon={cycleCategoryIcon}
   moveCategory={moveCategory}
   openMoveArea={openMoveArea}
-/>)}</div><section className="backup-panel"><div className="backup-panel__heading"><div><p className="module__eyebrow">Datensicherung</p><h3 className="backup-panel__title">Lokale Daten verwalten</h3></div><FileJson size={22} /></div><p className="backup-warning">Die Daten werden nur auf diesem Gerät und in diesem Browser gespeichert. Regelmäßige JSON-Exporte werden empfohlen.</p><div className="backup-stats"><span><strong>{days.length}</strong> gespeicherte Tage</span><span>Letzte Sicherung: <strong>{formatDateTime(backupInfo.letzteSicherung)}</strong></span><span>Letzter Import: <strong>{formatDateTime(backupInfo.letzterImport)}</strong></span></div><div className="backup-actions"><button className="button button--primary" type="button" onClick={exportData}><Download size={15} />Daten als JSON exportieren</button><JsonFilePicker onFile={(file) => void prepareImport(file)} /><button className="button" type="button" onClick={importChatData} disabled={backupInfo.chatImportiert}><Import size={15} />{backupInfo.chatImportiert ? 'Chatdaten bereits importiert' : 'Bisherige Chatdaten importieren'}</button></div>{importMessage ? <p className="save-success" role="status"><Check size={14} />{importMessage}</p> : null}{importPreview ? <div className="import-preview"><h3>Importvorschau</h3><p>{importPreview.neueTage.length} neue Datensätze · {importPreview.konfliktTage.length} bereits vorhanden</p>{importPreview.konfliktTage.map((date) => <label className="import-conflict" key={date}><span>{formatDate(date)}</span><select value={importDecisions[date]} onChange={(event) => setImportDecisions((current) => ({ ...current, [date]: event.target.value as ImportKonflikt }))}><option value="behalten">Vorhandenen Eintrag behalten</option><option value="uebernehmen">Importierten Eintrag übernehmen</option><option value="zusammenfuehren">Datensätze zusammenführen</option></select></label>)}<div className="modal__actions"><button className="button button--quiet" type="button" onClick={() => setImportPreview(null)}>Import abbrechen</button><button className="button button--primary" type="button" onClick={executeImport}><Check size={14} />Import durchführen</button></div></div> : null}</section></>;
+/>)}</div><section className="backup-panel"><div className="backup-panel__heading"><div><p className="module__eyebrow">Datensicherung</p><h3 className="backup-panel__title">Lokale Daten verwalten</h3></div><FileJson size={22} /></div><p className="backup-warning">Die Daten werden nur auf diesem Gerät und in diesem Browser gespeichert. Regelmäßige JSON-Exporte werden empfohlen.</p><div className="backup-stats"><span><strong>{days.length}</strong> gespeicherte Tage</span><span>Letzte Sicherung: <strong>{formatDateTime(backupInfo.letzteSicherung)}</strong></span><span>Letzter Import: <strong>{formatDateTime(backupInfo.letzterImport)}</strong></span></div><div className="backup-actions"><button className="button button--primary" type="button" onClick={exportData}><Download size={15} />Daten als JSON exportieren</button><JsonFilePicker onFile={(file) => void prepareImport(file)} /></div>{importMessage ? <p className="save-success" role="status"><Check size={14} />{importMessage}</p> : null}{importPreview ? <div className="import-preview"><h3>Importvorschau</h3><p>{importPreview.neueTage.length} neue Datensätze · {importPreview.konfliktTage.length} bereits vorhanden</p>{importPreview.konfliktTage.map((date) => <label className="import-conflict" key={date}><span>{formatDate(date)}</span><select value={importDecisions[date]} onChange={(event) => setImportDecisions((current) => ({ ...current, [date]: event.target.value as ImportKonflikt }))}><option value="behalten">Vorhandenen Eintrag behalten</option><option value="uebernehmen">Importierten Eintrag übernehmen</option><option value="zusammenfuehren">Datensätze zusammenführen</option></select></label>)}<div className="modal__actions"><button className="button button--quiet" type="button" onClick={() => setImportPreview(null)}>Import abbrechen</button><button className="button button--primary" type="button" onClick={executeImport}><Check size={14} />Import durchführen</button></div></div> : null}</section></>;
 
-  return <div className="app-shell"><header className="app-header"><div className="app-header__inner"><a className="app-logo" href={runtimeConfig.basePath} aria-label="HollowTrack – Heute öffnen" onClick={(event) => { event.preventDefault(); go('heute'); }}><span className="app-logo__mark">H</span><span>HollowTrack</span></a><p className="app-header__subtitle">Dein persönlicher Überblick</p><div className="app-header__meta"><span className="status-dot" />{failed ? 'Speichern fehlgeschlagen' : 'Lokal gespeichert'}</div></div></header><nav className="main-navigation" aria-label="Hauptnavigation"><div className="main-navigation__inner">{navigation.map(({ id, label, icon: Icon }) => <a className={`main-navigation__link ${page === id ? 'main-navigation__link--active' : ''}`} href={`${runtimeConfig.basePath.replace(/\/$/, '')}/${id === 'heute' ? '' : id}`} key={id} onClick={(event) => { event.preventDefault(); go(id); }}><Icon size={15} />{label}</a>)}</div></nav>{failed && <div role="alert" className="save-error">Speichern fehlgeschlagen. App offen lassen und Daten exportieren.</div>}<main className="app-main">{page === 'heute' ? today : null}{page === 'tracker' ? <section className="module module--wide"><div className="module__heading"><div><p className="module__eyebrow">Deine Architektur</p><h1 className="module__title">Tracker</h1></div><p className="module__status">{counts.categories} Kategorien · {counts.areas} Bereiche · {counts.trackers} Tracker</p></div><p className="module__description">Kategorien und Bereiche dienen der Übersicht. Tracker sind direkt ihren Bereichen zugeordnet.</p><div className="tracker-view"><TreeView structure={structure} /></div></section> : null}{page === 'verlauf' ? <section className="module module--wide"><SectionHeader title="Verlauf" description="Gespeicherte Tage, neuester Tag zuerst. Tippe auf einen Tag für den vollständigen Eintrag." icon={History} />{sortedDays.length ? <div className="history-list">{sortedDays.map((record) => <button className="history-card" type="button" key={record.id} onClick={() => setDetailRecord(record)}><span className="history-card__date">{formatDate(record.datum)}</span><strong>{summaryFor(record, structure)}</strong><Status day={record} /><span className="history-card__hint">Vollständigen Tag öffnen</span></button>)}</div> : <EmptyState text="Noch keine Verlaufsdaten vorhanden." icon={Clock3} />}</section> : null}{page === 'statistik' ? (
+
+  return <div className="app-shell" data-page={page}>
+    <header className="hero">
+      <a href="#/" className="brand" onClick={e=>{e.preventDefault();setSelectedDate(localDate());go('heute')}}>
+        <img src="/icon-192.png" alt=""/> Hollow<span>Track</span>
+      </a>
+      <h1>{page==='heute' && selectedDate!==localDate() ? 'Tagesansicht' : title}</h1>
+      {dated && <label className="night-date">{day.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}
+        <CalendarDays size={14}/><input aria-label="Datum des Tages" type="date" value={selectedDate} onChange={e=>e.target.value && setSelectedDate(e.target.value)}/>
+      </label>}
+    </header>
+    <nav className="dock" aria-label="Hauptnavigation">
+      {['heute','sport','statistik','verlauf','einstellungen'].map(key=>{
+        const {id,label,icon:Icon}=navigation.find(item=>item.id===key)!;
+        return <a key={id} aria-label={label} href={'#'+pathForPage(id)} aria-current={page===id?'page':undefined}
+          className={id==='einstellungen'?'gear':''} onClick={event=>{event.preventDefault();setSettingsView('root');go(id);window.scrollTo({top:0,behavior:'instant'})}}>
+          <Icon size={20}/><span>{label}</span>
+        </a>
+      })}
+    </nav>
+    {dated && <div className="night-week">{week.map((date,i)=>
+      <button key={date} aria-pressed={selectedDate===date} onClick={()=>setSelectedDate(date)}>
+        {['Mo','Di','Mi','Do','Fr','Sa','So'][i]}<b>{Number(date.slice(-2))}</b>
+      </button>)}</div>}
+    {failed && <div role="alert" className="save-error">Speichern fehlgeschlagen. App offen lassen und Daten exportieren.</div>}<main className="app-main">{page === 'heute' ? today : null}{page === 'tracker' ? <section className="module module--wide"><div className="module__heading"><div><p className="module__eyebrow">Deine Architektur</p><h1 className="module__title">Tracker</h1></div><p className="module__status">{counts.categories} Kategorien · {counts.areas} Bereiche · {counts.trackers} Tracker</p></div><p className="module__description">Kategorien und Bereiche dienen der Übersicht. Tracker sind direkt ihren Bereichen zugeordnet.</p><div className="tracker-view"><TreeView structure={structure} /></div></section> : null}{page === 'verlauf' ? <section className="module module--wide"><SectionHeader title="Verlauf" description="Gespeicherte Tage, neuester Tag zuerst. Tippe auf einen Tag für den vollständigen Eintrag." icon={History} />{sortedDays.length ? <div className="history-list">{sortedDays.map((record) => <button className="history-card" type="button" key={record.id} onClick={() => setDetailRecord(record)}><span className="history-card__date">{formatDate(record.datum)}</span><strong>{summaryFor(record, structure)}</strong><Status day={record} /><span className="history-card__hint">Vollständigen Tag öffnen</span></button>)}</div> : <EmptyState text="Noch keine Verlaufsdaten vorhanden." icon={Clock3} />}</section> : null}{page === 'statistik' ? (
           <section className="module module--wide">
             <SectionHeader
               eyebrow="Auswertung"
@@ -781,7 +811,12 @@ function Home() {
       icon={Leaf}
     />
   </section>
-) : page === 'einstellungen' ? <section className="module module--wide">{settingsView === 'root' ? <><SectionHeader eyebrow="Einstellungen" title="Einstellungen" description="Allgemeine Einstellungen und Verwaltung von HollowTrack." icon={Settings} /><div className="settings-overview__actions"><button className="button button--primary settings-overview__button" type="button" onClick={() => setSettingsView('today')}>Heute einstellen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('sport')}>Sport-Einstellungen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('ernaehrung')}>Ernährungseinstellungen</button></div><div className="settings-root-backup">{settings}</div></> : <><div className="verwaltung-aktionen"><button className="button" type="button" onClick={() => setSettingsView('root')}>← Zurück zu Einstellungen</button></div><div className="settings-today-content">{settingsView === 'sport' && <TimerSettings />}<TodaySettingsTree
+) : page === 'einstellungen' ? <section className="module module--wide">{settingsView === 'root' ? <><SectionHeader eyebrow="Einstellungen" title="Einstellungen" description="Allgemeine Einstellungen und Verwaltung von HollowTrack." icon={Settings} /><div className="settings-overview__actions">
+
+
+<button className="button" onClick={()=>go('tracker')}>Tracker anzeigen</button>
+<button className="button" onClick={()=>go('ernaehrung')}>Ernährung öffnen</button>
+<button className="button button--primary settings-overview__button" type="button" onClick={() => setSettingsView('today')}>Heute einstellen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('sport')}>Sport-Einstellungen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('ernaehrung')}>Ernährungseinstellungen</button></div><div className="settings-root-backup">{settings}</div></> : <><div className="verwaltung-aktionen"><button className="button" type="button" onClick={() => setSettingsView('root')}>← Zurück zu Einstellungen</button></div><div className="settings-today-content">{settingsView === 'sport' && <TimerSettings />}<TodaySettingsTree
   categoryPurpose={settingsView === 'today' ? 'heute' : settingsView}
                   structure={structure}
   onEditCategory={(category) =>

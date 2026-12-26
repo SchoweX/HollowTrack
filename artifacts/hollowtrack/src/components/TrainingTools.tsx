@@ -1,4 +1,7 @@
+const scoped = (key: string) => key;
 import { useEffect, useState } from "react";
+import { DEFAULT_PAUSE_SECONDS, isPauseDuration } from "../trainingPause";
+import { PauseTimeFields } from "./PauseTimeFields";
 import { newId, formatDate } from "../utils";
 import type { Struktur, Tagesdatensatz as Day } from "../types";
 
@@ -98,7 +101,7 @@ export function Plus({
   const [hidden, setHidden] = useState<string[]>(() =>
     (() => {
       try {
-        const entries: unknown = JSON.parse(localStorage.getItem(hiddenKey) ?? "[]");
+        const entries: unknown = JSON.parse(localStorage.getItem(scoped(hiddenKey)) ?? "[]");
         return Array.isArray(entries) ? entries.filter((v): v is string => typeof v === "string") : [];
       } catch { return []; }
     })(),
@@ -177,7 +180,7 @@ export function Plus({
                       aria-label={"Vorschlag löschen " + item.name}
                       onClick={() => {
                         const next = [...hidden, n];
-                        localStorage.setItem(hiddenKey, JSON.stringify(next));
+                        localStorage.setItem(scoped(hiddenKey), JSON.stringify(next));
                         setHidden(next);
                       }}
                     >
@@ -244,7 +247,13 @@ const defaults = {
 type Config = typeof defaults;
 export function timerConfig(): Config {
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(key) || "{}") };
+    const saved = JSON.parse(localStorage.getItem(scoped(key)) || "{}");
+    const pauses = Object.fromEntries(
+      Object.entries(saved.pauses ?? {}).filter(
+        ([name, seconds]) => Object.hasOwn(DEFAULT_PAUSE_SECONDS, name) && isPauseDuration(seconds),
+      ),
+    );
+    return { ...defaults, ...saved, pauses };
   } catch {
     return defaults;
   }
@@ -307,7 +316,7 @@ export function TimerSettings() {
   const [c, set] = useState(timerConfig);
   function patch(data: Partial<Config>) {
     const next = { ...c, ...data };
-    localStorage.setItem(key, JSON.stringify(next));
+    localStorage.setItem(scoped(key), JSON.stringify(next));
     set(next);
   }
   return (
@@ -373,30 +382,13 @@ export function TimerSettings() {
           Signal testen
         </button>
         <strong>Pausenzeit je Trainingsart</strong>
-        {Object.entries({
-          Hypertrophie: 120,
-          Maximalkraft: 180,
-          Kraftausdauer: 60,
-          Techniktraining: 120,
-        }).map(([name, n]) => (
-          <label key={name}>
-            {name}
-            <select
-              className="field-input"
-              value={c.pauses[name] ?? n}
-              onChange={(e) =>
-                patch({ pauses: { ...c.pauses, [name]: +e.target.value } })
-              }
-            >
-              {[5, 15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 300].map(
-                (v) => (
-                  <option key={v} value={v}>
-                    {v} Sekunden
-                  </option>
-                ),
-              )}
-            </select>
-          </label>
+        {Object.entries(DEFAULT_PAUSE_SECONDS).map(([name, seconds]) => (
+          <PauseTimeFields
+            key={name}
+            label={name}
+            seconds={c.pauses[name] ?? seconds}
+            onChange={value => patch({ pauses: { ...c.pauses, [name]: value } })}
+          />
         ))}
         <small>
           Für ein zuverlässiges Signal die Sportansicht geöffnet und den

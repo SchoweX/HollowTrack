@@ -6,7 +6,7 @@ import {
   useLocation,
 } from 'wouter';
 
-import { runtimeConfig } from '../runtimeConfig';
+import { useHashLocation } from 'wouter/use-hash-location';
 import { AppNavigationContext } from '../useAppNavigation';
 import { NotFound } from './NotFound';
 
@@ -31,7 +31,7 @@ function WouterNavigationBridge({ children }: { children: ReactNode }) {
 
 export function WebAppRouter({ home: Home }: WebAppRouterProps) {
   return (
-    <WouterRouter base={runtimeConfig.basePath.replace(/\/$/, '')}>
+    <WouterRouter hook={useHashLocation}>
       <WouterNavigationBridge>
         <Switch>
           <Route path="/" component={Home} />

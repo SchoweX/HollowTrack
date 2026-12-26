@@ -3,12 +3,13 @@ import {
   Check,
   ChevronDown,
   Folder,
-  FolderOpen,
+  FolderOpen, Moon, HeartPulse, BookOpen,
   RotateCcw,
   Save,
 } from 'lucide-react';
 
 import type {
+  Tracker,
   Formularwert,
   Struktur,
   Tagesdatensatz,
@@ -117,8 +118,92 @@ export function DayForm({
     );
   }, [date]);
 
+  const renderTracker = (tracker: Tracker) => (
+                      <div
+                        className="field today-tracker-field"
+                        key={tracker.id}
+                      >
+                        {tracker.name==='Schlafdauer' && <div className="sleep-plot" aria-label="Schlafdauer der letzten 14 Tage">{Array.from({length:14},(_,i)=>{
+ const d=new Date(date+'T12:00:00');
+ d.setDate(d.getDate()-13+i);
+ const raw=recordValue(days.find(day=>day.datum===d.toLocaleDateString('sv-SE')),tracker);
+ const actual = i===13 ? values[tracker.id] : raw;
+ return <i key={i} data-missing={actual===undefined || actual==='' ? 'true':'false'} title={d.toLocaleDateString('de-DE')+' · '+(actual??'–')} style={{height:Math.min(100,Number(actual||0)*8)+'%'}}/>;
+})}</div>}
+                        <InputField
+                          item={tracker}
+                          value={values[tracker.id]}
+                          onChange={(value) => {
+                            setValues(current => ({...current, [tracker.id]:value}));
+                            onField(tracker.id,value);
+                          }}
+                        />
+                      </div>
+  );
+
   return (
     <div className="day-form">
+      <div className="today-folder-tree" ref={folderTreeRef}>
+        {categories.map(({ category, areas }) => (
+          <details
+            className="form-group today-category"
+            key={category.id}
+            open
+          >
+            <summary className="form-group__summary">
+              <Folder size={17} />
+              <span>{category.name}</span>
+              <ChevronDown size={15} />
+            </summary>
+
+            <div className="today-category__content">
+              {areas.map(({ area, trackers }) => (
+                <details
+                  className="form-group today-area"
+                  key={area.id}
+                  open={["Schlaf","Wohlbefinden"].includes(area.name)}
+                >
+                  <summary className="form-group__summary">
+                    {area.name==='Schlaf'?<Moon/>:area.name==='Wohlbefinden'?<HeartPulse/>:<FolderOpen size={16}/>}
+                    <span>{area.name}</span>
+                    <ChevronDown size={15} />
+                  </summary>
+
+                  <div className="today-area__trackers">
+                    {area.name==='Schlaf' && trackers.some(t=>t.name==='Schlafdauer') ? <>
+                      {trackers.filter(t=>t.name==='Schlafdauer').map(renderTracker)}
+                      {trackers.some(t=>t.name!=='Schlafdauer') && <details className="sleep-details"><summary>Weitere Schlafwerte</summary><div className="today-area__trackers">{trackers.filter(t=>t.name!=='Schlafdauer').map(renderTracker)}</div></details>}
+                    </> : trackers.map(renderTracker)}
+                  </div>
+                </details>
+              ))}
+
+              {(category.selbsteinschaetzungAktiv ?? category.id==='kategorie-korper-gesundheit') ? (
+                <label className="category-self-assessment">
+                  <span className="category-self-assessment__label"><BookOpen size={18}/>
+                    {category.selbsteinschaetzungName?.trim() ||
+                      'Tagebuch'}
+                  </span>
+
+                  <textarea
+                    value={categoryNotes[category.id] ?? ''}
+                    onChange={(event) => {
+                      const text = event.target.value;
+                      setCategoryNotes(current => ({...current,[category.id]:text}));
+                      onField(category.id,text,true);
+                    }}
+                    rows={3}
+                    placeholder={`Persönlicher Eintrag zu ${category.name}`}
+                  />
+                </label>
+              ) : null}
+            </div>
+          </details>
+        ))}
+      </div>
+
+
+
       <div className="form-actions form-actions--top">
         <span className="form-status">
           {record ? 'Vorhandener Tagesdatensatz' : 'Neuer Tagesdatensatz'}
@@ -151,78 +236,6 @@ export function DayForm({
           Alle schließen
         </button>
       </div>
-
-      <div className="today-folder-tree" ref={folderTreeRef}>
-        {categories.map(({ category, areas }) => (
-          <details
-            className="form-group today-category"
-            key={category.id}
-            open
-          >
-            <summary className="form-group__summary">
-              <Folder size={17} />
-              <span>{category.name}</span>
-              <ChevronDown size={15} />
-            </summary>
-
-            <div className="today-category__content">
-              {areas.map(({ area, trackers }) => (
-                <details
-                  className="form-group today-area"
-                  key={area.id}
-                  open
-                >
-                  <summary className="form-group__summary">
-                    <FolderOpen size={16} />
-                    <span>{area.name}</span>
-                    <ChevronDown size={15} />
-                  </summary>
-
-                  <div className="today-area__trackers">
-                    {trackers.map((tracker) => (
-                      <div
-                        className="field today-tracker-field"
-                        key={tracker.id}
-                      >
-                        <InputField
-                          item={tracker}
-                          value={values[tracker.id]}
-                          onChange={(value) => {
-                            setValues(current => ({...current, [tracker.id]:value}));
-                            onField(tracker.id,value);
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              ))}
-
-              {category.selbsteinschaetzungAktiv ? (
-                <label className="category-self-assessment">
-                  <span className="category-self-assessment__label">
-                    {category.selbsteinschaetzungName?.trim() ||
-                      'Selbsteinschätzung'}
-                  </span>
-
-                  <textarea
-                    value={categoryNotes[category.id] ?? ''}
-                    onChange={(event) => {
-                      const text = event.target.value;
-                      setCategoryNotes(current => ({...current,[category.id]:text}));
-                      onField(category.id,text,true);
-                    }}
-                    rows={6}
-                    placeholder={`Persönlicher Eintrag zu ${category.name}`}
-                  />
-                </label>
-              ) : null}
-            </div>
-          </details>
-        ))}
-      </div>
-
-
 
     </div>
   );
