@@ -1,3 +1,4 @@
+import { PlusStats } from './TrainingTools';
 import { useEffect, useMemo, useState } from 'react';
 import {
   CartesianGrid,
@@ -538,6 +539,7 @@ export function StatisticsView({
           </span>
         </div>
 
+        {isSportCategory && selectedTrackers.map(t=><PlusStats key={t.id} days={filteredDays} id={t.id}/>)}
         {selectedTrackers.length === 0 ? (
           <p className="hinweis">
             Wähle mindestens einen Tracker für das Diagramm aus.

@@ -1,4 +1,4 @@
-const CACHE_NAME = "hollowtrack-v1";
+const CACHE_NAME = "hollowtrack-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -19,7 +19,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key.startsWith("hollowtrack-") && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       )
     )

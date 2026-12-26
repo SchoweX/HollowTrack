@@ -1,3 +1,4 @@
+import { parsePlusEntries } from './plusRecords';
 import type {
   Formularwert,
   Struktur,
@@ -36,9 +37,23 @@ export function summaryFor(record: Tagesdatensatz, structure: Struktur): string 
   const sleep = record.messwerte[find('schlafdauer')?.id || '']; const energy = record.messwerte[find('energie')?.id || '']; const mood = record.messwerte[find('stimmung')?.id || ''];
   const training = record.ereignisse[find('training durchgeführt')?.id || '']; const trainingType = record.ereignisse[find('trainingsart')?.id || '']; const level = record.ereignisse[find('trainingsstufe')?.id || '']; const bike = record.messwerte[find('fahrradkilometer')?.id || '']; const meal = record.ereignisse[find('hauptgericht')?.id || ''];
   if (valueExists(sleep)) pieces.push(`${formatNumber(sleep)} Stunden Schlaf`); if (valueExists(energy)) pieces.push(`Energie ${formatNumber(energy)}/10`); if (valueExists(mood)) pieces.push(`Stimmung ${formatNumber(mood)}/10`);
-  if (training === true) pieces.push(`${valueExists(trainingType) ? trainingType : 'Training'}${valueExists(level) && level !== 'keine' ? ` ${level}` : ''}`); if (valueExists(bike)) pieces.push(`${formatNumber(bike)} km Fahrrad`); if (valueExists(meal) && meal !== 'keines') pieces.push(String(meal));
+  const sportLevel = record.ereignisse['sport-trainingsstufe'];
+  const sportKind = record.ereignisse['sport-trainingsart'];
+  if (valueExists(sportLevel)) pieces.push(`${valueExists(sportKind) ? sportKind : 'Training'} · Stufe ${sportLevel}`);
+  else if (training === true) pieces.push(`${valueExists(trainingType) ? trainingType : 'Training'}${valueExists(level) && level !== 'keine' ? ` ${level}` : ''}`); if (valueExists(bike)) pieces.push(`${formatNumber(bike)} km Fahrrad`); if (valueExists(meal) && meal !== 'keines') pieces.push(String(meal));
   return pieces.length ? `${pieces.join(', ')}.` : 'Für diesen Tag sind noch keine Werte eingetragen.';
 }
 export function mergeRecords(existing: Tagesdatensatz, incoming: Tagesdatensatz): Tagesdatensatz {
-  return { ...existing, messwerte: { ...existing.messwerte, ...incoming.messwerte }, ereignisse: { ...existing.ereignisse, ...incoming.ereignisse }, notizen: [existing.notizen, incoming.notizen].filter(Boolean).join('\n\n'), kategorieNotizen: { ...(existing.kategorieNotizen ?? {}), ...(incoming.kategorieNotizen ?? {}) }, geaendertAm: new Date().toISOString() };
+  const ereignisse = { ...existing.ereignisse, ...incoming.ereignisse };
+  // Preserve independently recorded additional sets when merging two backups.
+  for (const key of Object.keys(incoming.ereignisse)) {
+    if (!key.endsWith('::plus')) continue;
+    const existingRows = parsePlusEntries(existing.ereignisse[key]);
+    const incomingRows = parsePlusEntries(incoming.ereignisse[key]);
+    if (existingRows.length || incomingRows.length) {
+      const byId = new Map([...existingRows, ...incomingRows].map(row => [row.uid, row]));
+      ereignisse[key] = JSON.stringify([...byId.values()]);
+    }
+  }
+  return { ...existing, messwerte: { ...existing.messwerte, ...incoming.messwerte }, ereignisse, notizen: [existing.notizen, incoming.notizen].filter(Boolean).join('\n\n'), kategorieNotizen: { ...(existing.kategorieNotizen ?? {}), ...(incoming.kategorieNotizen ?? {}) }, geaendertAm: new Date().toISOString() };
 }

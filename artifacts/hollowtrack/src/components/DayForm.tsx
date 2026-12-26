@@ -22,12 +22,7 @@ type DayFormProps = {
   structure: Struktur;
   date: string;
   days: Tagesdatensatz[];
-  onSave: (
-    date: string,
-    values: Record<string, Formularwert>,
-    categoryNotes: Record<string, string>,
-  ) => void;
-  onReset: () => void;
+  onField: (key:string,value:Formularwert,note?:boolean) => void;
   success: string;
 };
 
@@ -35,8 +30,7 @@ export function DayForm({
   structure,
   date,
   days,
-  onSave,
-  onReset,
+  onField,
   success,
 }: DayFormProps) {
   const record = days.find((item) => item.datum === date);
@@ -121,48 +115,7 @@ export function DayForm({
           ? { [categories[0].category.id]: record.notizen }
           : {}),
     );
-  }, [date, record?.id, record?.geaendertAm, structure]);
-
-  const resetForm = () => {
-    const confirmed = browserDialogs.confirm(
-      'Möchtest du alle ungespeicherten Eingaben für diesen Tag wirklich zurücksetzen?',
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
-    if (record) {
-      const next: Record<string, Formularwert> = {};
-
-      getAllTrackers(structure).forEach((tracker) => {
-        const value = recordValue(record, tracker);
-
-        if (valueExists(value)) {
-          next[tracker.id] = value;
-        }
-      });
-
-      setValues(next);
-      setCategoryNotes(
-      record.kategorieNotizen ??
-        (record.notizen && categories[0]
-          ? { [categories[0].category.id]: record.notizen }
-          : {}),
-    );
-    } else {
-      setValues({});
-      setCategoryNotes({});
-    }
-
-    onReset();
-  };
-
-  const hasData =
-    Object.values(values).some((value) => valueExists(value)) ||
-    Object.values(categoryNotes).some(
-      (text) => text.trim().length > 0,
-    );
+  }, [date]);
 
   return (
     <div className="day-form">
@@ -178,14 +131,7 @@ export function DayForm({
           </span>
         ) : null}
 
-        <button
-          className="button button--quiet"
-          type="button"
-          onClick={resetForm}
-        >
-          <RotateCcw size={14} />
-          Eingaben zurücksetzen
-        </button>
+        <span>Automatische Speicherung aktiv</span>
       </div>
 
       <div className="today-folder-actions">
@@ -241,12 +187,10 @@ export function DayForm({
                         <InputField
                           item={tracker}
                           value={values[tracker.id]}
-                          onChange={(value) =>
-                            setValues((current) => ({
-                              ...current,
-                              [tracker.id]: value,
-                            }))
-                          }
+                          onChange={(value) => {
+                            setValues(current => ({...current, [tracker.id]:value}));
+                            onField(tracker.id,value);
+                          }}
                         />
                       </div>
                     ))}
@@ -263,12 +207,11 @@ export function DayForm({
 
                   <textarea
                     value={categoryNotes[category.id] ?? ''}
-                    onChange={(event) =>
-                      setCategoryNotes((current) => ({
-                        ...current,
-                        [category.id]: event.target.value,
-                      }))
-                    }
+                    onChange={(event) => {
+                      const text = event.target.value;
+                      setCategoryNotes(current => ({...current,[category.id]:text}));
+                      onField(category.id,text,true);
+                    }}
                     rows={6}
                     placeholder={`Persönlicher Eintrag zu ${category.name}`}
                   />
@@ -281,22 +224,6 @@ export function DayForm({
 
 
 
-      <div className="form-actions">
-        <button
-          className="button button--primary"
-          type="button"
-          style={{
-            position: 'relative',
-            zIndex: 9999,
-            pointerEvents: 'auto',
-            opacity: 1,
-          }}
-          onClick={() => onSave(date, values, categoryNotes)}
-        >
-          <Save size={14} />
-          {record || hasData ? 'Änderungen speichern' : 'Speichern'}
-        </button>
-      </div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Status, PlusHistory } from './TrainingTools';
 import { useState } from 'react';
 import { Pencil, Trash2, X } from 'lucide-react';
 
@@ -144,6 +145,8 @@ export function DayDetail({
         </div>
 
         <div className="detail-category-list">
+          {(!selectedSection || selectedSection==='sport') && <Status day={record}/>}
+          {selectedSection==='sport' && <PlusHistory day={record} structure={structure}/>}
           {selectedSection === null ? (
             <div className="detail-section-picker">
               <button

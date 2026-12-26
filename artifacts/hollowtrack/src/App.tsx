@@ -1,3 +1,4 @@
+import { TimerSettings, Status } from './components/TrainingTools';
 import { TodaySettingsTree } from './components/TodaySettingsTree';
 import { usePersistenceSync } from './usePersistenceSync';
 import { localDate, sorted, formatDate, formatDateTime, valueExists, clone, newId } from './utils';
@@ -175,7 +176,7 @@ function Home() {
   const page: PageId = pageFromPath(location);
   const go = (next: PageId) => navigate(pathForPage(next));
 
-  const { ready } = usePersistenceSync({
+  const { ready, failed } = usePersistenceSync({
     structure,
     days,
     backupInfo,
@@ -427,163 +428,60 @@ function Home() {
     setDeleteTarget(null);
   };
 
-  const saveDay = (
-    date: string,
-    values: Record<string, Formularwert>,
-    categoryNotes: Record<string, string>,
-  ) => { const now = new Date().toISOString(); setDays((current) => { const previous = current.find((item) => item.datum === date); const next = previous ? clone(previous) : emptyRecord(date); getAllTrackers(structure).filter((item) => item.aktiv).forEach((item) => { const value = values[item.id]; const target = item.datentyp === 'Ereignis' ? next.ereignisse : next.messwerte; if (valueExists(value)) target[item.id] = ['Zahl', 'Dezimalzahl', 'Bewertung 0 bis 10', 'Dauer'].includes(item.typ) ? Number(value) : value; else delete target[item.id]; }); next.kategorieNotizen = Object.fromEntries(
-        Object.entries(categoryNotes)
-          .map(([categoryId, text]) => [categoryId, text.trim()])
-          .filter(([, text]) => Boolean(text)),
-      );
-
-      next.notizen = structure.kategorien
-        .map((category) => {
-          const text = next.kategorieNotizen?.[category.id];
-
-          return text ? `${category.name}:\n${text}` : '';
-        })
-        .filter(Boolean)
-        .join('\n\n'); next.geaendertAm = now; return previous ? current.map((item) => item.datum === date ? next : item) : [...current, next]; }); showSuccess('Tagesdatensatz erfolgreich gespeichert.'); };
-  const saveSport = (
-    values: Record<string, string>,
-    level: 1 | 2 | 3,
-    trainingsart: string,
-  ) => {
-    const now = new Date().toISOString();
-
-    const sportCategory = structure.kategorien.find(
-      (category) =>
-        category.aktiv &&
-        category.name.trim().toLocaleLowerCase('de-DE') === 'sport',
-    );
-
-    const sportTrackerIds = new Set<string>();
-
-    sportCategory?.bereichIds.forEach((areaId) => {
-      const area = structure.bereiche.find(
-        (item) => item.id === areaId && item.aktiv,
-      );
-
-      area?.trackerIds.forEach((trackerId) => {
-        const tracker = structure.tracker.find(
-          (item) => item.id === trackerId && item.aktiv,
-        );
-
-        if (tracker) {
-          sportTrackerIds.add(tracker.id);
-        }
-      });
+  const updateDay = (apply: (next: Tagesdatensatz) => void) => {
+    if (!selectedDate) return;
+    setDays(current => {
+      const previous = current.find(day => day.datum === selectedDate);
+      const next = previous ? clone(previous) : emptyRecord(selectedDate);
+      apply(next);
+      next.geaendertAm = new Date().toISOString();
+      return previous ? current.map(day => day === previous ? next : day) : [...current, next];
     });
-
-    setDays((current) => {
-      const previous = current.find(
-        (item) => item.datum === selectedDate,
-      );
-
-      const next = previous
-        ? clone(previous)
-        : emptyRecord(selectedDate);
-
-      sportTrackerIds.forEach((trackerId) => {
-        const tracker = structure.tracker.find(
-          (item) => item.id === trackerId,
-        );
-
-        const weightKey = `${trackerId}::gewicht`;
-
-
-        const usesTrainingWeight =
-
-
-          tracker?.trainingsgewichtAktiv === true ||
-
-
-          tracker?.trainingsgewicht !== undefined;
-
-
-
-        if (usesTrainingWeight) {
-
-
-          const weightValue = values[weightKey]?.trim();
-
-
-
-          if (weightValue) {
-
-
-            next.messwerte[weightKey] = Number(weightValue);
-
-
-          } else {
-
-
-            delete next.messwerte[weightKey];
-
-
-          }
-
-
-        } else {
-
-
-          delete next.messwerte[weightKey];
-
-
-        }
-
-
-
-        if (tracker?.erfassungsart === 'saetze') {
-          const setCount = level === 3 ? 3 : 2;
-
-          ([1, 2, 3] as const).forEach((setNumber) => {
-            const setKey = `${trackerId}::satz-${setNumber}`;
-            const value = values[setKey]?.trim();
-
-            if (setNumber <= setCount && value) {
-              next.messwerte[setKey] = Number(value);
-            } else {
-              delete next.messwerte[setKey];
-            }
-          });
-
-          delete next.messwerte[trackerId];
-          return;
-        }
-
-        const value = values[trackerId]?.trim();
-
-        if (value) {
-          next.messwerte[trackerId] = Number(value);
-        } else {
-          delete next.messwerte[trackerId];
-        }
-
-        ([1, 2, 3] as const).forEach((setNumber) => {
-          delete next.messwerte[`${trackerId}::satz-${setNumber}`];
-        });
-      });
-
-      next.ereignisse['sport-trainingsstufe'] = String(level);
-
-      if (trainingsart) {
-        next.ereignisse['sport-trainingsart'] = trainingsart;
-      } else {
-        delete next.ereignisse['sport-trainingsart'];
-      }
-      next.geaendertAm = now;
-
-      return previous
-        ? current.map((item) =>
-            item.id === next.id ? next : item,
-          )
-        : [...current, next];
-    });
-
-    showSuccess('Training erfolgreich gespeichert.');
   };
+
+  const saveField = (id: string, value: Formularwert, note = false) => updateDay(next => {
+    if (note) {
+      next.kategorieNotizen ??= {};
+      if (!Object.keys(next.kategorieNotizen).length && next.notizen) {
+        const first = structure.kategorien.filter(c => c.aktiv && c.name.trim().toLocaleLowerCase('de-DE') !== 'sport')
+          .sort((a,b) => a.position-b.position)[0]?.id ?? id;
+        next.kategorieNotizen[first] = next.notizen;
+      }
+      next.kategorieNotizen[id] = String(value ?? '');
+      next.notizen = structure.kategorien.map(c => {
+        const text = next.kategorieNotizen?.[c.id];
+        return text ? c.name + ':\n' + text : '';
+      }).filter(Boolean).join('\n\n');
+      return;
+    }
+    const tracker = structure.tracker.find(t => t.id === id);
+    if (!tracker) return;
+    const target = tracker.datentyp === 'Ereignis' ? next.ereignisse : next.messwerte;
+    if (!valueExists(value)) delete target[id];
+    else if (['Zahl','Dezimalzahl','Bewertung 0 bis 10','Dauer'].includes(tracker.typ)) {
+      if (Number.isFinite(Number(value))) target[id] = Number(value);
+    } else target[id] = value;
+  });
+
+  const saveSport = (level: number, kind: string, key?: string, value = '', done?: boolean, weight?: string) =>
+    updateDay(next => {
+      const events = next.ereignisse;
+      const legacy = events['sport-trainingsstufe'] !== undefined;
+      events['sport-trainingsstufe'] = String(level);
+      if (kind) events['sport-trainingsart'] = kind;
+      else delete events['sport-trainingsart'];
+      if (done !== undefined) events['sport-abgeschlossen'] = done;
+      else if (!legacy) events['sport-abgeschlossen'] = false;
+      if (!key) return;
+      if (value && !key.includes('::gewicht') && weight && Number.isFinite(Number(weight))) {
+        next.messwerte[key.split('::')[0]+'::gewicht'] = Number(weight);
+      }
+      if (key.endsWith('::plus')) {
+        if (value) events[key] = value;
+        else delete events[key];
+      } else if (value === '') delete next.messwerte[key];
+      else if (Number.isFinite(Number(value))) next.messwerte[key] = Number(value);
+    });
 
   const {
     resetDay,
@@ -654,13 +552,13 @@ function Home() {
   const importChatData = () => { if (backupInfo.chatImportiert) { setImportMessage('Die bisherigen Chatdaten wurden bereits importiert.'); return; } if (!browserDialogs.confirm('Möchtest du die beiden bisherigen Chatdaten jetzt einmalig importieren?')) return; const incoming = chatDays(structure); setDays((current) => [...current, ...incoming.filter((item) => !current.some((existing) => existing.datum === item.datum))]); setBackupInfo((current) => ({ ...current, chatImportiert: true, letzterImport: new Date().toISOString() })); showSuccess('Die beiden Chatdatensätze wurden einmalig importiert.'); };
 
   if (!ready) return <main className="app-main"><section className="module"><div className="skeleton" /></section></main>;
-  const today = <section className="module module--intro" id="heute" aria-labelledby="heute-titel"><p className="module__eyebrow">Persönliches Dashboard · {formatDate(localDate())}</p><h1 className="module__title" id="heute-titel">Heute</h1><p className="module__description">Erfasse deinen Tag Schritt für Schritt. Fehlende Werte bleiben leer und werden nicht automatisch ergänzt.</p><div className="intro-grid"><div className="intro-note"><ShieldCheck size={17} /><span>Deine Daten bleiben auf diesem Gerät.</span></div><div className="intro-note"><Activity size={17} /><span>{activeTrackerCount} aktive Tracker bereit.</span></div></div><div className="day-date-picker"><label className="field"><span className="field__label">Datum des Tages</span><input type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} /></label></div><DayForm structure={{
+  const today = <section className="module module--intro" id="heute" aria-labelledby="heute-titel"><p className="module__eyebrow">Persönliches Dashboard · {formatDate(localDate())}</p><h1 className="module__title" id="heute-titel">Heute</h1><p className="module__description">Erfasse deinen Tag Schritt für Schritt. Fehlende Werte bleiben leer und werden nicht automatisch ergänzt.</p><div className="intro-grid"><div className="intro-note"><ShieldCheck size={17} /><span>Deine Daten bleiben auf diesem Gerät.</span></div><div className="intro-note"><Activity size={17} /><span>{activeTrackerCount} aktive Tracker bereit.</span></div></div><div className="day-date-picker"><label className="field"><span className="field__label">Datum des Tages</span><input type="date" value={selectedDate} onChange={(event) => event.target.value && setSelectedDate(event.target.value)} /></label></div><DayForm key={selectedDate} structure={{
   ...structure,
   kategorien: structure.kategorien.filter(
     (category) =>
       category.name.trim().toLocaleLowerCase('de-DE') !== 'sport',
   ),
-}} date={selectedDate} days={days} onSave={saveDay} onReset={resetDay} success={success} /></section>;
+}} date={selectedDate} days={days} onField={saveField} success={success} /></section>;
   const settings = <><SectionHeader eyebrow="Verwaltung" title="Einstellungen" description="Verwalte Kategorien, Bereiche und Tracker. Sichere deine lokalen Daten." icon={Settings} /><div className="settings-intro"><CircleHelp size={16} /><span>Tracker werden direkt ihren Bereichen zugeordnet. Diätmodus und externe Anbindungen sind für spätere Funktionen vorbereitet.</span></div><div className="verwaltung-aktionen"><button className="button button--primary" type="button" onClick={() => openCreate('kategorie')}><Plus size={15} />Neue Kategorie</button><button className="button" type="button" onClick={() => openCreate('bereich')}><Plus size={15} />Neuer Bereich</button><button className="button" type="button" onClick={() => openCreate('tracker')}><Plus size={15} />Neuer Tracker</button></div><div className="verwaltungsliste">{[...flattenedItems, ...trackerItems].map((item) => <AdminItem
   item={item}
   structure={structure}
@@ -674,7 +572,7 @@ function Home() {
   openMoveArea={openMoveArea}
 />)}</div><section className="backup-panel"><div className="backup-panel__heading"><div><p className="module__eyebrow">Datensicherung</p><h3 className="backup-panel__title">Lokale Daten verwalten</h3></div><FileJson size={22} /></div><p className="backup-warning">Die Daten werden nur auf diesem Gerät und in diesem Browser gespeichert. Regelmäßige JSON-Exporte werden empfohlen.</p><div className="backup-stats"><span><strong>{days.length}</strong> gespeicherte Tage</span><span>Letzte Sicherung: <strong>{formatDateTime(backupInfo.letzteSicherung)}</strong></span><span>Letzter Import: <strong>{formatDateTime(backupInfo.letzterImport)}</strong></span></div><div className="backup-actions"><button className="button button--primary" type="button" onClick={exportData}><Download size={15} />Daten als JSON exportieren</button><JsonFilePicker onFile={(file) => void prepareImport(file)} /><button className="button" type="button" onClick={importChatData} disabled={backupInfo.chatImportiert}><Import size={15} />{backupInfo.chatImportiert ? 'Chatdaten bereits importiert' : 'Bisherige Chatdaten importieren'}</button></div>{importMessage ? <p className="save-success" role="status"><Check size={14} />{importMessage}</p> : null}{importPreview ? <div className="import-preview"><h3>Importvorschau</h3><p>{importPreview.neueTage.length} neue Datensätze · {importPreview.konfliktTage.length} bereits vorhanden</p>{importPreview.konfliktTage.map((date) => <label className="import-conflict" key={date}><span>{formatDate(date)}</span><select value={importDecisions[date]} onChange={(event) => setImportDecisions((current) => ({ ...current, [date]: event.target.value as ImportKonflikt }))}><option value="behalten">Vorhandenen Eintrag behalten</option><option value="uebernehmen">Importierten Eintrag übernehmen</option><option value="zusammenfuehren">Datensätze zusammenführen</option></select></label>)}<div className="modal__actions"><button className="button button--quiet" type="button" onClick={() => setImportPreview(null)}>Import abbrechen</button><button className="button button--primary" type="button" onClick={executeImport}><Check size={14} />Import durchführen</button></div></div> : null}</section></>;
 
-  return <div className="app-shell"><header className="app-header"><div className="app-header__inner"><a className="app-logo" href={runtimeConfig.basePath} aria-label="HollowTrack – Heute öffnen" onClick={(event) => { event.preventDefault(); go('heute'); }}><span className="app-logo__mark">H</span><span>HollowTrack</span></a><p className="app-header__subtitle">Dein persönlicher Überblick</p><div className="app-header__meta"><span className="status-dot" />Lokal gespeichert</div></div></header><nav className="main-navigation" aria-label="Hauptnavigation"><div className="main-navigation__inner">{navigation.map(({ id, label, icon: Icon }) => <a className={`main-navigation__link ${page === id ? 'main-navigation__link--active' : ''}`} href={`${runtimeConfig.basePath.replace(/\/$/, '')}/${id === 'heute' ? '' : id}`} key={id} onClick={(event) => { event.preventDefault(); go(id); }}><Icon size={15} />{label}</a>)}</div></nav><main className="app-main">{page === 'heute' ? today : null}{page === 'tracker' ? <section className="module module--wide"><div className="module__heading"><div><p className="module__eyebrow">Deine Architektur</p><h1 className="module__title">Tracker</h1></div><p className="module__status">{counts.categories} Kategorien · {counts.areas} Bereiche · {counts.trackers} Tracker</p></div><p className="module__description">Kategorien und Bereiche dienen der Übersicht. Tracker sind direkt ihren Bereichen zugeordnet.</p><div className="tracker-view"><TreeView structure={structure} /></div></section> : null}{page === 'verlauf' ? <section className="module module--wide"><SectionHeader title="Verlauf" description="Gespeicherte Tage, neuester Tag zuerst. Tippe auf einen Tag für den vollständigen Eintrag." icon={History} />{sortedDays.length ? <div className="history-list">{sortedDays.map((record) => <button className="history-card" type="button" key={record.id} onClick={() => setDetailRecord(record)}><span className="history-card__date">{formatDate(record.datum)}</span><strong>{summaryFor(record, structure)}</strong><span className="history-card__hint">Vollständigen Tag öffnen</span></button>)}</div> : <EmptyState text="Noch keine Verlaufsdaten vorhanden." icon={Clock3} />}</section> : null}{page === 'statistik' ? (
+  return <div className="app-shell"><header className="app-header"><div className="app-header__inner"><a className="app-logo" href={runtimeConfig.basePath} aria-label="HollowTrack – Heute öffnen" onClick={(event) => { event.preventDefault(); go('heute'); }}><span className="app-logo__mark">H</span><span>HollowTrack</span></a><p className="app-header__subtitle">Dein persönlicher Überblick</p><div className="app-header__meta"><span className="status-dot" />{failed ? 'Speichern fehlgeschlagen' : 'Lokal gespeichert'}</div></div></header><nav className="main-navigation" aria-label="Hauptnavigation"><div className="main-navigation__inner">{navigation.map(({ id, label, icon: Icon }) => <a className={`main-navigation__link ${page === id ? 'main-navigation__link--active' : ''}`} href={`${runtimeConfig.basePath.replace(/\/$/, '')}/${id === 'heute' ? '' : id}`} key={id} onClick={(event) => { event.preventDefault(); go(id); }}><Icon size={15} />{label}</a>)}</div></nav>{failed && <div role="alert" className="save-error">Speichern fehlgeschlagen. App offen lassen und Daten exportieren.</div>}<main className="app-main">{page === 'heute' ? today : null}{page === 'tracker' ? <section className="module module--wide"><div className="module__heading"><div><p className="module__eyebrow">Deine Architektur</p><h1 className="module__title">Tracker</h1></div><p className="module__status">{counts.categories} Kategorien · {counts.areas} Bereiche · {counts.trackers} Tracker</p></div><p className="module__description">Kategorien und Bereiche dienen der Übersicht. Tracker sind direkt ihren Bereichen zugeordnet.</p><div className="tracker-view"><TreeView structure={structure} /></div></section> : null}{page === 'verlauf' ? <section className="module module--wide"><SectionHeader title="Verlauf" description="Gespeicherte Tage, neuester Tag zuerst. Tippe auf einen Tag für den vollständigen Eintrag." icon={History} />{sortedDays.length ? <div className="history-list">{sortedDays.map((record) => <button className="history-card" type="button" key={record.id} onClick={() => setDetailRecord(record)}><span className="history-card__date">{formatDate(record.datum)}</span><strong>{summaryFor(record, structure)}</strong><Status day={record} /><span className="history-card__hint">Vollständigen Tag öffnen</span></button>)}</div> : <EmptyState text="Noch keine Verlaufsdaten vorhanden." icon={Clock3} />}</section> : null}{page === 'statistik' ? (
           <section className="module module--wide">
             <SectionHeader
               eyebrow="Auswertung"
@@ -696,7 +594,7 @@ function Home() {
       description="Trainingsart, Trainingsstufe und deine Übungs-Tracker erfassen."
       icon={Dumbbell}
     />
-    <SportView
+    <SportView key={selectedDate} days={days}
   structure={structure}
   date={selectedDate}
   initialValues={(() => {
@@ -883,7 +781,7 @@ function Home() {
       icon={Leaf}
     />
   </section>
-) : page === 'einstellungen' ? <section className="module module--wide">{settingsView === 'root' ? <><SectionHeader eyebrow="Einstellungen" title="Einstellungen" description="Allgemeine Einstellungen und Verwaltung von HollowTrack." icon={Settings} /><div className="settings-overview__actions"><button className="button button--primary settings-overview__button" type="button" onClick={() => setSettingsView('today')}>Heute einstellen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('sport')}>Sport-Einstellungen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('ernaehrung')}>Ernährungseinstellungen</button></div><div className="settings-root-backup">{settings}</div></> : <><div className="verwaltung-aktionen"><button className="button" type="button" onClick={() => setSettingsView('root')}>← Zurück zu Einstellungen</button></div><div className="settings-today-content"><TodaySettingsTree
+) : page === 'einstellungen' ? <section className="module module--wide">{settingsView === 'root' ? <><SectionHeader eyebrow="Einstellungen" title="Einstellungen" description="Allgemeine Einstellungen und Verwaltung von HollowTrack." icon={Settings} /><div className="settings-overview__actions"><button className="button button--primary settings-overview__button" type="button" onClick={() => setSettingsView('today')}>Heute einstellen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('sport')}>Sport-Einstellungen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('ernaehrung')}>Ernährungseinstellungen</button></div><div className="settings-root-backup">{settings}</div></> : <><div className="verwaltung-aktionen"><button className="button" type="button" onClick={() => setSettingsView('root')}>← Zurück zu Einstellungen</button></div><div className="settings-today-content">{settingsView === 'sport' && <TimerSettings />}<TodaySettingsTree
   categoryPurpose={settingsView === 'today' ? 'heute' : settingsView}
                   structure={structure}
   onEditCategory={(category) =>

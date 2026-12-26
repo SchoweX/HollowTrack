@@ -1,3 +1,6 @@
+import { Plus, useTimerTools, Status, timerConfig } from './TrainingTools';
+import type { Tagesdatensatz } from '../types';
+import { formatDate } from '../utils';
 import { useEffect, useMemo, useState } from 'react';
 import { Dumbbell, Pause, Play, Square } from 'lucide-react';
 
@@ -103,11 +106,8 @@ type SportViewProps = {
   previousStagnationCounts?: Record<string, number>;
   initialLevel?: 1 | 2 | 3;
   initialTrainingsart?: string;
-  onSave: (
-    values: Record<string, string>,
-    level: 1 | 2 | 3,
-  trainingsart: string,
-  ) => void;
+  days: Tagesdatensatz[];
+  onSave: (level:number,kind:string,key?:string,value?:string,done?:boolean,weight?:string) => void;
 };
 
 export function SportView({
@@ -118,7 +118,7 @@ export function SportView({
   previousStagnationCounts = {},
   initialLevel = 2,
   initialTrainingsart = '',
-  onSave,
+  days, onSave,
 }: SportViewProps) {
   const [level, setLevel] = useState<1 | 2 | 3>(initialLevel);
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -137,8 +137,19 @@ export function SportView({
   const [timerDone, setTimerDone] = useState(false);
   const [timerPaused, setTimerPaused] = useState(false);
 
+  const day = days.find(d => d.datum === date);
+  const completed = day?.ereignisse['sport-abgeschlossen'] === true ||
+    (day?.ereignisse['sport-abgeschlossen'] === undefined && !!day?.ereignisse['sport-trainingsstufe']);
+  const [config] = useState(timerConfig);
+  const { prepare, ring } = useTimerTools(config);
+  const change = (key:string,value:string) => {
+    setValues(current => ({...current,[key]:value}));
+    const id = key.split('::')[0];
+    const weight = values[id+'::gewicht'];
+    onSave(level,trainingsart,key,value,undefined,weight);
+  };
   const automaticPauseSeconds = trainingsart
-    ? AUTOMATISCHE_PAUSEN[trainingsart]
+    ? config.pauses[trainingsart] ?? AUTOMATISCHE_PAUSEN[trainingsart]
     : undefined;
 
   const pauseSeconds =
@@ -156,6 +167,7 @@ export function SportView({
 
   const startPauseTimer = () => {
     if (!pauseSeconds) return;
+    prepare();
 
     const secondsToRun =
       timerPaused && timerRemaining > 0
@@ -181,7 +193,7 @@ export function SportView({
     setTimerPaused(remaining > 0);
 
     if (remaining === 0) {
-      setTimerDone(true);
+      setTimerDone(true); ring();
     }
   };
 
@@ -206,7 +218,7 @@ export function SportView({
       if (remaining === 0) {
         setPauseEndAt(null);
         setTimerPaused(false);
-        setTimerDone(true);
+        setTimerDone(true); ring();
       }
     };
 
@@ -260,20 +272,6 @@ export function SportView({
     return 'sport-value--worse';
   };
 
-  useEffect(() => {
-    setValues(
-      Object.fromEntries(
-        Object.entries(initialValues).map(([trackerId, value]) => [
-          trackerId,
-          String(value),
-        ]),
-      ),
-    );
-    setLevel(initialLevel);
-    setSelectedAreaId('');
-    setTrainingsart(initialTrainingsart);
-  }, [date, initialValues, initialLevel, initialTrainingsart]);
-
   const sportAreas = useMemo(() => {
     const sportCategory = structure.kategorien.find(
       (category) =>
@@ -326,7 +324,8 @@ export function SportView({
           Sport
         </div>
 
-        <h1 className="module-title">Training erfassen</h1>
+        <h1 className="module-title">Training erfassen · {formatDate(date)}</h1>
+        {day && <Status day={day} />}
 
         <p className="module-description">
           Wähle deine Trainingsstufe und trage anschließend die Werte
@@ -353,7 +352,7 @@ export function SportView({
         <select
           className="field-input"
           value={trainingsart}
-          onChange={(event) => setTrainingsart(event.target.value)}
+          onChange={(event) => { setTrainingsart(event.target.value); onSave(level,event.target.value); }}
         >
           <option value="">Trainingsart wählen</option>
           {TRAININGSARTEN.map((item) => (
@@ -498,7 +497,7 @@ export function SportView({
                   : 'button'
               }
               aria-pressed={level === item}
-              onClick={() => setLevel(item)}
+              onClick={() => {setLevel(item); onSave(item, trainingsart)}}
             >
               Stufe {item}
             </button>
@@ -537,10 +536,7 @@ export function SportView({
                       step="any"
                       value={values[`${tracker.id}::gewicht`] ?? ""}
                       onChange={(event) =>
-                        setValues((current) => ({
-                          ...current,
-                          [`${tracker.id}::gewicht`]: event.target.value,
-                        }))
+                        change(`${tracker.id}::gewicht`,event.target.value)
                       }
                       placeholder="kg"
                     />
@@ -576,10 +572,7 @@ export function SportView({
                                     : 'Wert'
                                 }
                                 onChange={(event) =>
-                                  setValues((current) => ({
-                                    ...current,
-                                    [setKey]: event.target.value,
-                                  }))
+                                  change(setKey,event.target.value)
                                 }
                               />
                       {previousValues[setKey] !== undefined ? (
@@ -592,6 +585,8 @@ export function SportView({
                     </div>
                           );
                         })}
+                        <Plus id={tracker.id} days={days} date={date}
+                          update={(key,value)=>onSave(level,trainingsart,key,value)}/>
                       </div>
                     ) : (
                       <input
@@ -605,10 +600,7 @@ export function SportView({
                             : 'Wert'
                         }
                         onChange={(event) =>
-                          setValues((current) => ({
-                            ...current,
-                            [tracker.id]: event.target.value,
-                          }))
+                          change(tracker.id,event.target.value)
                         }
                       />
                     )}
@@ -622,9 +614,9 @@ export function SportView({
             <button
               type="button"
               className="button button-primary"
-              onClick={() => onSave(values, level, trainingsart)}
+              onClick={() => onSave(level,trainingsart,undefined,undefined,!completed)}
             >
-              Training speichern
+              {completed ? 'Training wieder öffnen' : 'Training abschließen'}
             </button>
           </div>
         </div>

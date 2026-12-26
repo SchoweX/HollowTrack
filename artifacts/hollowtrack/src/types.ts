@@ -107,7 +107,7 @@ export type ModalState =
   | { mode: 'create'; type: ElementTyp }
   | { mode: 'rename'; type: 'kategorie' | 'bereich'; id: string }
   | { mode: 'move'; type: 'bereich'; id: string }
-  | { mode: 'edit'; type: 'tracker'; id: string }
+  | { mode: 'edit'; type: ElementTyp; id: string }
   | null;
 export type PageId =
   | 'heute'

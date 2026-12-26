@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 type PersistenceSyncOptions<TStructure, TDays, TBackupInfo> = {
   structure: TStructure;
@@ -24,13 +24,15 @@ export function usePersistenceSync<TStructure, TDays, TBackupInfo>({
     setReady(true);
   }, [structure, saveStructure]);
 
-  useEffect(() => {
-    saveDays(days);
+  const [failed, setFailed] = useState(false);
+  useLayoutEffect(() => {
+    try { saveDays(days); setFailed(false); }
+    catch { setFailed(true); }
   }, [days, saveDays]);
 
   useEffect(() => {
     saveBackupInfo(backupInfo);
   }, [backupInfo, saveBackupInfo]);
 
-  return { ready };
+  return { ready, failed };
 }
