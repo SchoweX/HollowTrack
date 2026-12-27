@@ -1,3 +1,6 @@
+import { UpdateNotice } from './UpdateNotice';
+import './UpdateNotice.css';
+import { TesterLogin } from './TesterLogin';
 import { createRoot } from 'react-dom/client';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
@@ -88,7 +91,7 @@ function UpgradeBackup(){
 }
 
 createRoot(document.getElementById('root')!).render(
-  Capacitor.getPlatform()==='android'?<UpgradeBackup/>:<App/>
+  Capacitor.getPlatform()==='android'?<UpgradeBackup/>:<TesterLogin><App/><UpdateNotice/></TesterLogin>
 );
 
 

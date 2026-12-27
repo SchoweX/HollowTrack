@@ -1,0 +1,59 @@
+.ht-update{
+  position:fixed;
+  z-index:9999;
+  bottom:calc(95px + env(safe-area-inset-bottom));
+  left:50%;
+  transform:translateX(-50%);
+  width:min(90%,420px);
+  box-sizing:border-box;
+  padding:20px;
+  border-radius:22px;
+  background:linear-gradient(145deg,#19364ef5,#0b1c32f5);
+  border:1px solid #75e3ff65;
+  box-shadow:0 12px 40px #0006,0 0 22px #65dfff12;
+  backdrop-filter:blur(18px);
+  color:#edf7ff;
+  font-family:Night,sans-serif;
+  animation:htUpdateIn .45s ease-out;
+}
+.ht-update strong{
+  color:#75e3ff;
+  font-size:17px;
+}
+.ht-update p{
+  margin:10px 0 16px;
+  color:#c1d5e8;
+  font-size:14px;
+  line-height:1.5;
+}
+.ht-update>div{
+  display:flex;
+  gap:10px;
+}
+.ht-update button{
+  padding:13px 10px;
+  border-radius:13px;
+  font-size:14px;
+  font-weight:700;
+  cursor:pointer;
+}
+.ht-update button:first-child{
+  flex:2;
+  background:#75e3ff;
+  color:#062037;
+  border:0;
+}
+.ht-update button:last-child{
+  flex:1;
+  background:transparent;
+  color:#75e3ff;
+  border:1px solid #75e3ff60;
+}
+.ht-update button:disabled{opacity:.6}
+@keyframes htUpdateIn{
+  from{opacity:0;transform:translate(-50%,20px)}
+  to{opacity:1;transform:translate(-50%,0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .ht-update{animation:none}
+}
