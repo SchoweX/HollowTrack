@@ -364,3 +364,31 @@ body{background:#030914;font-size:14px}
  max-width:100%;overflow:hidden}
 
 .app-shell .ht-finish{scroll-margin-bottom:96px}
+
+.ht-scale{min-width:0;width:100%}
+
+.ht-scale>div{
+ display:flex;align-items:center;
+ justify-content:space-between;gap:4px}
+
+.ht-scale strong{color:#75e3ff;white-space:nowrap}
+
+.ht-track{position:relative;height:42px}
+
+.ht-track b{
+ position:absolute;width:13px;height:13px;border-radius:50%;
+ background:#9defff;transform:translateX(-50%);
+ box-shadow:0 0 7px #70dcff66}
+
+.ht-track i{height:7px;flex:1;border-radius:4px}
+
+.app-shell .ht-track input[type=range]{
+ position:absolute;inset:0;width:100%;height:100%;opacity:0;
+ margin:0;padding:0;cursor:pointer;touch-action:pan-y}
+
+.ht-track:focus-within{
+ outline:1px solid #70dcff;border-radius:9px}
+
+.ht-scale button{
+ min-width:40px;min-height:36px;color:#99defa;
+ background:transparent;border:0;font-size:13px}

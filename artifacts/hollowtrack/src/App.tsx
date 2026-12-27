@@ -1,3 +1,5 @@
+import {archiveFolder} from './folderArchive';
+import {LevelSettings,plan} from './components/LevelSettings';
 import {Archive} from './components/Archive';
 import type {Extra} from './types';
 import {purpose,writeValue} from './trackerLogic';
@@ -150,7 +152,7 @@ function Home() {
   
   const [selectedDate, setSelectedDate] = useState(localDate);
   const [success, setSuccess] = useState('');
-  const [settingsView, setSettingsView] = useState<'root' | 'today' | 'sport' | 'ernaehrung'>('root');
+  const [settingsView, setSettingsView] = useState<'root' | 'today' | 'sport' | 'ernaehrung' | 'archiv'>('root');
   const [draft,setDraft]=useState<Extra>({});const [modal, setModal] = useState<ModalState>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: ElementTyp; id: string; name: string } | null>(null);
   const {
@@ -222,7 +224,7 @@ function Home() {
   const sortedDays = useMemo(() => [...days].sort((a, b) => b.datum.localeCompare(a.datum)), [days]);
   const flattenedItems = useMemo(
     () =>
-      sorted(structure.kategorien).flatMap((category) => [
+      sorted(structure.kategorien).filter(c=>!c.archive).flatMap((category) => [
         {
           type: 'kategorie' as ElementTyp,
           id: category.id,
@@ -236,7 +238,7 @@ function Home() {
             (item) => item.id === areaId,
           );
 
-          if (!area) return [];
+          if (!area||area.archive) return [];
 
           return [
             {
@@ -300,7 +302,8 @@ function Home() {
     setModal({ mode: 'move', type: 'bereich', id });
   };
   const openEditTracker = (item: Tracker) => {
-    setDraft({notePlus:item.notePlus,metrics:item.metrics,
+    setDraft({
+      scaleMin:item.scaleMin,scaleMax:item.scaleMax,notePlus:item.notePlus,metrics:item.metrics,
       einheit:item.einheit,optionen:item.optionen}); setModalName(item.name); setParentId(structure.bereiche.find((area) => area.trackerIds.includes(item.id))?.id || ''); setInputType(item.typ); setDataType(item.datentyp); setErfassungsart(item.erfassungsart ?? 'einzelwert'); setTrackerTyp(item.trackerTyp ?? (item.erfassungsart === 'saetze' ? 'training' : 'standard')); setGewichtAktiv(
     item.trainingsgewichtAktiv ??
       item.trainingsgewicht !== undefined,
@@ -436,7 +439,7 @@ if(area&&!area.trackerIds.includes(target.id)){
   area.trackerIds.push(target.id);
 } } }
       } else if (modal.type === 'kategorie') next.kategorien.push({ id: newId('kategorie'),
- zweck:settingsView==='today'?'heute':settingsView==='root'?undefined:settingsView,
+ zweck:settingsView==='today'?'heute':settingsView==='root'||settingsView==='archiv'?undefined:settingsView,
  name: value, icon: 'FolderOpen', aktiv: true, position: next.kategorien.length + 1, bereichIds: [],
         selbsteinschaetzungAktiv,
         selbsteinschaetzungName:
@@ -463,6 +466,16 @@ if(area&&!area.trackerIds.includes(target.id)){
   const toggleStatus = (type: ElementTyp, id: string) =>
     setStructure((current) => toggleStructureStatus(current, type, id));
   
+
+function archiveGroup(kind:'kategorie'|'bereich',id:string,name:string){
+  const reason=window.prompt('„'+name+'“ mit allen enthaltenen Trackern archivieren? Alle Einträge bleiben erhalten. Grund (optional)','');
+
+  if(reason===null)return;
+
+  setStructure(old=>archiveFolder(old,kind,id,reason));
+  showSuccess(name+' wurde archiviert.');
+}
+
 function archiveTracker(t:Tracker){
   const reason=window.prompt('„'+t.name+'“ archivieren? Alle Einträge bleiben erhalten. Grund (optional)','');
   if(reason===null)return;
@@ -536,7 +549,15 @@ const confirmDelete = () => {
       events['sport-trainingsstufe'] = String(level);
       if (kind) events['sport-trainingsart'] = kind;
       else delete events['sport-trainingsart'];
-      if (done !== undefined) events['sport-abgeschlossen'] = done;
+      
+      if(done!==undefined){
+        events['sport-abgeschlossen']=done;
+        if(done){
+          const cfg=plan(structure.levels,level);
+          events['sport-plan-sets']=cfg.sets;
+          events['sport-plan-rest']=cfg.rest;
+        }
+      }
       else if (!legacy) events['sport-abgeschlossen'] = false;
       if (!key) return;
       if (value && key.includes('::satz-') && weight && Number.isFinite(Number(weight))) {
@@ -765,7 +786,7 @@ const confirmDelete = () => {
  if(item?.type==='tracker'){
   const t=structure.tracker.find(v=>v.id===item.id);
   if(t)archiveTracker(t);
- }else setDeleteTarget(item);
+ }else if(item)archiveGroup(item.type,item.id,item.name);
 }}
   cycleCategoryIcon={cycleCategoryIcon}
   moveCategory={moveCategory}
@@ -999,9 +1020,13 @@ const confirmDelete = () => {
 ) : page === 'ernaehrung' ? (today) : page === 'einstellungen' ? <section className="module module--wide">{settingsView === 'root' ? <><SectionHeader eyebrow="Einstellungen" title="Einstellungen" description="Allgemeine Einstellungen und Verwaltung von HollowTrack." icon={Settings} /><div className="settings-overview__actions">
 
 
-<Archive structure={structure} days={days} setStructure={setStructure} setDays={setDays}/><button className="button" onClick={()=>go('tracker')}>Tracker anzeigen</button>
+<button className="button" onClick={()=>go('tracker')}>Tracker anzeigen</button>
 <button className="button" onClick={()=>go('ernaehrung')}>Ernährung öffnen</button>
-<button className="button button--primary settings-overview__button" type="button" onClick={() => setSettingsView('today')}>Heute einstellen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('sport')}>Sport-Einstellungen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('ernaehrung')}>Ernährungseinstellungen</button></div><div className="settings-root-backup">{settings}</div></> : <><div className="verwaltung-aktionen"><button className="button" type="button" onClick={() => setSettingsView('root')}>← Zurück zu Einstellungen</button></div><div className="settings-today-content">{settingsView === 'sport' && <TimerSettings />}<TodaySettingsTree
+<button className="button button--primary settings-overview__button" type="button" onClick={() => setSettingsView('today')}>Heute einstellen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('sport')}>Sport-Einstellungen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('ernaehrung')}>Ernährungseinstellungen</button><button className="button settings-overview__button"
+ onClick={()=>setSettingsView('archiv')}>Archiv</button></div><div className="settings-root-backup">{settings}</div></> : <><div className="verwaltung-aktionen"><button className="button" type="button" onClick={() => setSettingsView('root')}>← Zurück zu Einstellungen</button></div><div className="settings-today-content">{settingsView === 'sport' && 
+  <><LevelSettings value={structure.levels}
+    save={levels=>setStructure(old=>({...old,levels}))}/>
+    <TimerSettings/></>}{settingsView==='archiv'?<Archive structure={structure} days={days} setStructure={setStructure} setDays={setDays}/>:<TodaySettingsTree
   categoryPurpose={settingsView === 'today' ? 'heute' : settingsView}
                   structure={structure}
   onEditCategory={(category) =>
@@ -1017,13 +1042,8 @@ const confirmDelete = () => {
   onToggleCategory={(category) =>
     toggleStatus('kategorie', category.id)
   }
-  onDeleteCategory={(category) =>
-    setDeleteTarget({
-      type: 'kategorie',
-      id: category.id,
-      name: category.name,
-    })
-  }
+
+  onDeleteCategory={c=>archiveGroup('kategorie',c.id,c.name)}
   onEditArea={(area) => {
     setModalName(area.name);
     setModal({ mode: 'rename', type: 'bereich', id: area.id });
@@ -1087,13 +1107,8 @@ const confirmDelete = () => {
                   })
                 }
   onToggleArea={(area) => toggleStatus('bereich', area.id)}
-  onDeleteArea={(area) =>
-    setDeleteTarget({
-      type: 'bereich',
-      id: area.id,
-      name: area.name,
-    })
-  }
+
+  onDeleteArea={a=>archiveGroup('bereich',a.id,a.name)}
   onEditTracker={openEditTracker}
                 onSortTracker={(area, tracker, direction) =>
                   setStructure((current) => {
@@ -1156,7 +1171,7 @@ const confirmDelete = () => {
     setErfassungsart('einzelwert');
     setModal({ mode: 'create', type: 'tracker' });
   }}
-/></div></>}</section> : null}</main><footer className="app-footer"><p>HollowTrack · persönlich, lokal, übersichtlich</p></footer>{modal ? <Modal draft={draft} setDraft={setDraft} modal={modal} structure={structure} name={modalName} parentId={parentId} inputType={inputType} dataType={dataType} trackerTyp={trackerTyp} erfassungsart={erfassungsart} gewichtAktiv={gewichtAktiv} trainingsgewicht={trainingsgewicht} selbsteinschaetzungAktiv={selbsteinschaetzungAktiv} selbsteinschaetzungName={selbsteinschaetzungName} setName={setModalName} setParentId={setParentId} setInputType={setInputType} setDataType={setDataType} setTrackerTyp={setTrackerTyp} setErfassungsart={setErfassungsart} setGewichtAktiv={setGewichtAktiv} setTrainingsgewicht={setTrainingsgewicht} setSelbsteinschaetzungAktiv={setSelbsteinschaetzungAktiv} setSelbsteinschaetzungName={setSelbsteinschaetzungName} onClose={() => setModal(null)} onSubmit={submitModal} /> : null}{deleteTarget ? <DeleteModal name={deleteTarget.name} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} /> : null}{detailRecord ? <DayDetail record={detailRecord} structure={structure} onClose={() => setDetailRecord(null)} onEdit={(section) => {
+/>}</div></>}</section> : null}</main><footer className="app-footer"><p>HollowTrack · persönlich, lokal, übersichtlich</p></footer>{modal ? <Modal draft={draft} setDraft={setDraft} modal={modal} structure={structure} name={modalName} parentId={parentId} inputType={inputType} dataType={dataType} trackerTyp={trackerTyp} erfassungsart={erfassungsart} gewichtAktiv={gewichtAktiv} trainingsgewicht={trainingsgewicht} selbsteinschaetzungAktiv={selbsteinschaetzungAktiv} selbsteinschaetzungName={selbsteinschaetzungName} setName={setModalName} setParentId={setParentId} setInputType={setInputType} setDataType={setDataType} setTrackerTyp={setTrackerTyp} setErfassungsart={setErfassungsart} setGewichtAktiv={setGewichtAktiv} setTrainingsgewicht={setTrainingsgewicht} setSelbsteinschaetzungAktiv={setSelbsteinschaetzungAktiv} setSelbsteinschaetzungName={setSelbsteinschaetzungName} onClose={() => setModal(null)} onSubmit={submitModal} /> : null}{deleteTarget ? <DeleteModal name={deleteTarget.name} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} /> : null}{detailRecord ? <DayDetail record={detailRecord} structure={structure} onClose={() => setDetailRecord(null)} onEdit={(section) => {
           selectHistoryDay(detailRecord);
           go(section);
         }} onDelete={() => deleteHistoryDay(detailRecord)} /> : null}</div>;

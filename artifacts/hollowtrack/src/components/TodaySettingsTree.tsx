@@ -8,7 +8,7 @@ import {
   Palette,
   Pencil,
   Settings,
-  Trash2,
+  Archive,
   Zap,
 } from 'lucide-react';
 import { categoryIcon } from '../categoryIcons';
@@ -118,7 +118,7 @@ export function TodaySettingsTree({
           ? 'ernaehrung'
           : 'heute');
 
-    return purpose === categoryPurpose;
+    return !category.archive&&purpose===categoryPurpose;
   });
 
   return (
@@ -130,7 +130,7 @@ export function TodaySettingsTree({
         const areas = byPosition(
           category.bereichIds
             .map((id) => structure.bereiche.find((area) => area.id === id))
-            .filter((area): area is Bereich => Boolean(area)),
+            .filter((area): area is Bereich => Boolean(area)&&!area?.archive),
         );
 
         return (
@@ -219,8 +219,8 @@ export function TodaySettingsTree({
                     setOpenCategoryId(null);
                   }}
                 >
-                  <Trash2 size={13} />
-                  Löschen
+                  <Archive size={13} />
+                  Archivieren
                 </button>
               </div>
             ) : null}
@@ -326,8 +326,8 @@ export function TodaySettingsTree({
                           setOpenAreaId(null);
                         }}
                       >
-                        <Trash2 size={13} />
-                        Löschen
+                        <Archive size={13} />
+                        Archivieren
                       </button>
                     </div>
                   ) : null}
@@ -423,7 +423,7 @@ export function TodaySettingsTree({
                               setOpenTrackerId(null);
                             }}
                           >
-                            <Trash2 size={13} />
+                            <Archive size={13} />
                             Archivieren
                           </button>
                         </div>

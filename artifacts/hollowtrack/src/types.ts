@@ -23,7 +23,7 @@ export type Formularwert = Feldwert | undefined;
 
 export type Wertebereich = { min?: number; max?: number; einheit?: string };
 export type Tracker = Extra & {
-  archive?: {date:string; areaId:string; area:string; category:string; reason:string};
+  archive?:ArchiveInfo;
   id: string;
   name: string;
   icon: string;
@@ -50,6 +50,7 @@ export type Tracker = Extra & {
 };
 
 export type Kategorie = {
+  archive?:ArchiveInfo;
   id: string;
   name: string;
   icon: string;
@@ -61,6 +62,7 @@ export type Kategorie = {
   selbsteinschaetzungName?: string;
 };
 export type Bereich = {
+  archive?:ArchiveInfo;
   id: string;
   name: string;
   aktiv: boolean;
@@ -83,7 +85,11 @@ export type ExterneAnbindung = {
   aktiv: boolean;
   zuletztSynchronisiert?: string;
 };
+export type Levels={
+  base:number;low:number;high:number;rest1:number;rest3:number
+};
 export type Struktur = {
+  levels?:Levels;
   version: 2;
   kategorien: Kategorie[];
   bereiche: Bereich[];
@@ -127,6 +133,12 @@ export type Metric = {
   unit?:string; min?:number; max?:number; hidden?:boolean;
 };
 export type Extra = {
+  scaleMin?:number;scaleMax?:number;
   notePlus?:'kurz'|'lang'; metrics?:Metric[];
   einheit?:string; optionen?:string[];
+};
+
+export type ArchiveInfo={
+  date:string;areaId:string;area:string;category:string;reason:string;
+  group?:string;previous?:boolean;
 };

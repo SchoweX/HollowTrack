@@ -12,7 +12,7 @@ export function getAllTrackers(structure: Struktur): Tracker[] { return structur
 export function recordValue(record: Tagesdatensatz | undefined, item: Tracker): Formularwert {
   if (!record) return undefined;
 
-  const sets = ([1, 2, 3] as const)
+  const sets = setNumbers(record,item.id)
     .map((setNumber) => {
       const value = record.messwerte[`${item.id}::satz-${setNumber}`];
       return valueExists(value) ? `Satz ${setNumber}: ${String(value)}` : null;
@@ -33,10 +33,18 @@ export function recordValue(record: Tagesdatensatz | undefined, item: Tracker): 
 export function summaryFor(record: Tagesdatensatz, structure: Struktur): string {
   const all = getAllTrackers(structure);
   const find = (part: string) => all.find((item) => item.name.toLowerCase().includes(part));
+
   const pieces: string[] = [];
+
+  function scale(name:string){
+    const t=find(name);
+    if(!t||t.typ!=='Bewertung 0 bis 10')return '';
+    const lo=t.scaleMin??0,hi=t.scaleMax??10;
+    return lo===0?'/'+hi:' ('+lo+' bis '+hi+')';
+  }
   const sleep = record.messwerte[find('schlafdauer')?.id || '']; const energy = record.messwerte[find('energie')?.id || '']; const mood = record.messwerte[find('stimmung')?.id || ''];
   const training = record.ereignisse[find('training durchgeführt')?.id || '']; const trainingType = record.ereignisse[find('trainingsart')?.id || '']; const level = record.ereignisse[find('trainingsstufe')?.id || '']; const bike = record.messwerte[find('fahrradkilometer')?.id || '']; const meal = record.ereignisse[find('hauptgericht')?.id || ''];
-  if (valueExists(sleep)) pieces.push(`${formatNumber(sleep)} Stunden Schlaf`); if (valueExists(energy)) pieces.push(`Energie ${formatNumber(energy)}/10`); if (valueExists(mood)) pieces.push(`Stimmung ${formatNumber(mood)}/10`);
+  if (valueExists(sleep)) pieces.push(`${formatNumber(sleep)} Stunden Schlaf`); if (valueExists(energy)) pieces.push(`Energie ${formatNumber(energy)}${scale('energie')}`); if (valueExists(mood)) pieces.push(`Stimmung ${formatNumber(mood)}${scale('stimmung')}`);
   const sportLevel = record.ereignisse['sport-trainingsstufe'];
   const sportKind = record.ereignisse['sport-trainingsart'];
   if (valueExists(sportLevel)) pieces.push(`${valueExists(sportKind) ? sportKind : 'Training'} · Stufe ${sportLevel}`);
@@ -59,4 +67,11 @@ export function mergeRecords(existing: Tagesdatensatz, incoming: Tagesdatensatz)
     }
   }
   return { ...existing, messwerte: { ...existing.messwerte, ...incoming.messwerte }, ereignisse, notizen: [existing.notizen, incoming.notizen].filter(Boolean).join('\n\n'), kategorieNotizen: { ...(existing.kategorieNotizen ?? {}), ...(incoming.kategorieNotizen ?? {}) }, geaendertAm: new Date().toISOString() };
+}
+
+export function setNumbers(day:Tagesdatensatz,id:string){
+  const prefix=id+'::satz-';
+  return Object.keys(day.messwerte).filter(k=>k.startsWith(prefix)&&
+    /^[1-9][0-9]*$/.test(k.slice(prefix.length))&&valueExists(day.messwerte[k]))
+    .map(k=>Number(k.slice(prefix.length))).sort((a,b)=>a-b);
 }

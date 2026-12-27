@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, CircleOff, Pencil, Trash2 } from 'lucide-react';
+import { Check, CircleOff, Pencil, Archive } from 'lucide-react';
 
 import { categoryIcon } from '../categoryIcons';
 
@@ -127,8 +127,8 @@ export function AdminItem({
               })
             }
           >
-            <Trash2 size={14} />
-            {item.type==='tracker'?'Archivieren':'Löschen'}
+            <Archive size={14} />
+            Archivieren
           </button>
         </div>
       ) : null}

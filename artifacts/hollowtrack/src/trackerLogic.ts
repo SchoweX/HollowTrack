@@ -15,7 +15,7 @@ export function writeValue(day:Tagesdatensatz,t:Tracker,key:string,value:Formula
   const field=t.metrics?.find(m=>metricKey(t,m)===key);
   const main=key===t.id;
   const event=main?t.datentyp==='Ereignis':key.endsWith('::plus');
-  const number=main?numeric.includes(t.typ):field?field.kind!=='Uhrzeit':/::(satz-[123]|gewicht)$/.test(key);
+  const number=main?numeric.includes(t.typ):field?field.kind!=='Uhrzeit':/::(satz-[1-9][0-9]*|gewicht)$/.test(key);
   const dst=event?day.ereignisse:day.messwerte;
 
   if(value==null||value===''||(Array.isArray(value)&&!value.length)){

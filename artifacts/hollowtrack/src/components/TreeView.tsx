@@ -6,7 +6,7 @@ import { sorted } from "../utils";
 export function TreeView({ structure }: { structure: Struktur }) {
   return (
     <>
-      {sorted(structure.kategorien).map((category) => {
+      {sorted(structure.kategorien).filter(c=>!c.archive).map((category) => {
         const CategoryIcon = categoryIcon(category.icon);
 
         return (
@@ -28,7 +28,7 @@ export function TreeView({ structure }: { structure: Struktur }) {
                 {sorted(
                   category.bereichIds
                     .map((id) =>
-                      structure.bereiche.find((item) => item.id === id),
+                      structure.bereiche.find(item=>!item.archive&&item.id===id),
                     )
                     .filter((item): item is Bereich => Boolean(item)),
                 ).map((area) => {

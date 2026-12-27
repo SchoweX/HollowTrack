@@ -1,3 +1,4 @@
+import {plan} from './LevelSettings';
 import {TrackerFields,type Write} from './TrackerFields';
 import {purpose} from '../trackerLogic';
 import { Status } from './TrainingTools';
@@ -128,6 +129,14 @@ export function SportView({
   const day = days.find(d => d.datum === date);
   const completed = day?.ereignisse['sport-abgeschlossen'] === true ||
     (day?.ereignisse['sport-abgeschlossen'] === undefined && !!day?.ereignisse['sport-trainingsstufe']);
+
+  const events=day?.ereignisse;
+
+  const config=completed?{
+    sets:Number(events?.['sport-plan-sets']??(level===3?3:2)),
+    rest:Number(events?.['sport-plan-rest']??0)
+  }:plan(structure.levels,level);
+
   const change = (key:string,value:string) => {
     setValues(current => ({...current,[key]:value}));
     const id = key.split('::')[0];
@@ -233,7 +242,7 @@ export function SportView({
 
 
 
-      <TrainingPauseTimer trainingsart={trainingsart} />
+      <TrainingPauseTimer trainingsart={trainingsart} offset={config.rest}/>
 
       <div className="sport-level-selector">
         <span className="form-status">Trainingsstufe</span>
@@ -248,13 +257,21 @@ export function SportView({
                   ? 'button button-primary'
                   : 'button'
               }
-              aria-pressed={level === item}
+              disabled={completed} aria-pressed={level === item}
               onClick={() => {setLevel(item); onSave(item, trainingsart)}}
             >
               Stufe {item}
             </button>
           ))}
         </div>
+        <p style={{color:'#80e5ff'}}>
+          {config.sets} {config.sets===1?'Satz':'Sätze'} je Übung
+          {completed?' · Abgeschlossen':''}
+        </p>
+        <p className="ht-level-info" style={{fontSize:13,lineHeight:1.5,color:'#bed1e4'}}>
+          Was traust du dir heute zu? Stufe 2 ist dein Standard.
+          Auch eine kurze Einheit zählt. Alle drei Stufen kannst du in den Sport-Einstellungen anpassen.
+        </p>
       </div>
 
       {hasSportTrackers ? (
@@ -266,7 +283,7 @@ export function SportView({
                 return <div key={tracker.id} className="sport-tracker">
                   <TrackerFields t={tracker} days={days} date={date} save={save}
                     training={{values,previousValues,change,level,
-                      stagnation:previousStagnationCounts}}/>
+                      sets:config.sets,stagnation:previousStagnationCounts}}/>
                 </div>;
               })}
             </div>

@@ -1,3 +1,4 @@
+import {setNumbers} from '../records';
 import {purpose} from '../trackerLogic';
 import {MetricStats} from './MetricStats';
 import { Activity, TrendingUp } from 'lucide-react';
@@ -88,6 +89,8 @@ function formatChartDate(date: string) {
 }
 
 function trackerLabel(tracker: Tracker) {
+  if(tracker.typ==='Bewertung 0 bis 10')
+    return tracker.name+' ('+(tracker.scaleMin??0)+' bis '+(tracker.scaleMax??10)+')';
   return tracker.einheit
     ? `${tracker.name} (${tracker.einheit})`
     : tracker.name;
@@ -126,12 +129,9 @@ export function StatisticsView({
 
   const [selectedAreaId, setSelectedAreaId] = useState('');
 
-  const [sportSeries, setSportSeries] = useState({
-    satz1: true,
-    satz2: true,
-    satz3: false,
-    gewicht: false,
-  });
+
+  const [sportSeries,setSportSeries]=useState<Record<string,boolean>>({gewicht:false});
+  const color=(n:number)=>n<=3?lineColors[n-1]:'hsl('+((n*137)%360)+',80%,72%)';
 
   const [selectedTrackerIds, setSelectedTrackerIds] = useState<string[]>(
     () => {
@@ -245,6 +245,10 @@ export function StatisticsView({
     });
   }, [days, period]);
 
+
+  const nums=useMemo(()=>sets&&first?
+    [...new Set(filteredDays.flatMap(d=>setNumbers(d,first.id)))].sort((a,b)=>a-b)
+    :[],[filteredDays,sets,first]);
   const chartData = useMemo<ChartRow[]>(() => {
     if (selectedTrackers.length === 0) return [];
 
@@ -289,21 +293,10 @@ export function StatisticsView({
             hasNumericValue = true;
           };
 
-          addSportValue(
-            sportSeries.satz1,
-            `${tracker.id}::satz-1`,
-            'satz1',
-          );
-          addSportValue(
-            sportSeries.satz2,
-            `${tracker.id}::satz-2`,
-            'satz2',
-          );
-          addSportValue(
-            sportSeries.satz3,
-            `${tracker.id}::satz-3`,
-            'satz3',
-          );
+
+          for(const n of nums){
+            addSportValue(sportSeries['satz'+n]!==false,tracker.id+'::satz-'+n,'satz'+n);
+          }
           addSportValue(
             sportSeries.gewicht,
             `${tracker.id}::gewicht`,
@@ -330,16 +323,16 @@ export function StatisticsView({
   }, [
     filteredDays,
     selectedTrackers,
-    sets,
+    sets,nums,
     sportSeries,
   ]);
 
   const [comparisonDate,setComparisonDate] = useState('');
   const comparisonDays = sets && selectedTrackers[0] ? [...filteredDays].filter(day =>
-    [1,2,3].some(n => { const v=day.messwerte?.[selectedTrackers[0].id+'::satz-'+n]; return v!==undefined && v!=='' && Number.isFinite(Number(v)); })
+    nums.some(n => { const v=day.messwerte?.[selectedTrackers[0].id+'::satz-'+n]; return v!==undefined && v!=='' && Number.isFinite(Number(v)); })
   ).sort((a,b)=>b.datum.localeCompare(a.datum)) : [];
   const comparisonDay = comparisonDays.find(day=>day.datum===comparisonDate) ?? comparisonDays[0];
-  const comparison = comparisonDay ? [1,2,3].map(n=>{
+  const comparison = comparisonDay ? nums.map(n=>{
     const v=comparisonDay.messwerte?.[selectedTrackers[0].id+'::satz-'+n];
     return v===undefined || v==='' || !Number.isFinite(Number(v)) ? null : Number(v);
   }) : [];
@@ -530,7 +523,11 @@ export function StatisticsView({
                 />
 
                 <YAxis
-                  domain={['auto', 'auto']}
+                  domain={selectedTrackers.length>0&&
+  selectedTrackers.every(t=>t.typ==='Bewertung 0 bis 10')?[
+    Math.min(...selectedTrackers.map(t=>t.scaleMin??0)),
+    Math.max(...selectedTrackers.map(t=>t.scaleMax??10))
+  ]:['auto','auto']}
                   allowDecimals
                 />
 
@@ -542,46 +539,12 @@ export function StatisticsView({
 
                 <Legend />
 
-                {sets && sportSeries.satz1 ? (
-              <Line
-                type="monotone"
-                dataKey="satz1"
-                name="Satz 1"
-                stroke={lineColors[0 % lineColors.length]}
-                strokeWidth={3}
-                dot={{ r: 3.5 }}
-                activeDot={{ r: 6 }}
-                connectNulls={false}
-              />
-            ) : null}
-
-            {sets && sportSeries.satz2 ? (
-              <Line
-                type="monotone"
-                dataKey="satz2"
-                name="Satz 2"
-                stroke={lineColors[1 % lineColors.length]}
-                strokeWidth={3}
-                dot={{ r: 3.5 }}
-                activeDot={{ r: 6 }}
-                connectNulls={false}
-              />
-            ) : null}
-
-            {sets && sportSeries.satz3 ? (
-              <Line
-                type="monotone"
-                dataKey="satz3"
-                name="Satz 3"
-                stroke={lineColors[2 % lineColors.length]}
-                strokeWidth={3}
-                dot={{ r: 3.5 }}
-                activeDot={{ r: 6 }}
-                connectNulls={false}
-              />
-            ) : null}
-
-            {sets && sportSeries.gewicht ? (
+                
+  {sets&&nums.map(n=>sportSeries['satz'+n]!==false?
+    <Line key={n} type="monotone" dataKey={'satz'+n} name={'Satz '+n}
+      stroke={color(n)} strokeWidth={3} dot={{r:3.5}}
+      activeDot={{r:6}} connectNulls={false}/>:null)}
+  {sets && sportSeries.gewicht ? (
               <Line
                 type="monotone"
                 dataKey="gewicht"
@@ -623,49 +586,13 @@ export function StatisticsView({
           <legend>Anzeigen</legend>
 
           <div className="statistics-sport-series__options">
-            <label>
-              <input
-                type="checkbox"
-                checked={sportSeries.satz1}
-                onChange={(event) =>
-                  setSportSeries((current) => ({
-                    ...current,
-                    satz1: event.target.checked,
-                  }))
-                }
-              />
-              <span>Satz 1</span>
-            </label>
-
-            <label>
-              <input
-                type="checkbox"
-                checked={sportSeries.satz2}
-                onChange={(event) =>
-                  setSportSeries((current) => ({
-                    ...current,
-                    satz2: event.target.checked,
-                  }))
-                }
-              />
-              <span>Satz 2</span>
-            </label>
-
-            <label>
-              <input
-                type="checkbox"
-                checked={sportSeries.satz3}
-                onChange={(event) =>
-                  setSportSeries((current) => ({
-                    ...current,
-                    satz3: event.target.checked,
-                  }))
-                }
-              />
-              <span>Satz 3</span>
-            </label>
-
-            <label>
+            
+  {nums.map(n=><label key={n} style={{color:color(n)}}>
+    <input type="checkbox" checked={sportSeries['satz'+n]!==false}
+      onChange={e=>setSportSeries({...sportSeries,['satz'+n]:e.target.checked})}/>
+    <span>Satz {n}</span>
+  </label>)}
+  <label>
               <input
                 type="checkbox"
                 checked={sportSeries.gewicht}
@@ -686,7 +613,7 @@ export function StatisticsView({
       {sets && comparisonDay && <section className="statistics-chart-card set-comparison">
         <h2><Activity size={19}/>Satzvergleich</h2>
         <label className="field"><span className="field__label">Training vom</span><select value={comparisonDay.datum} onChange={e=>setComparisonDate(e.target.value)}>{comparisonDays.map(day=><option key={day.datum} value={day.datum}>{formatChartDate(day.datum)}</option>)}</select></label>
-        {comparison.map((value,i)=><div className="comparison-row" key={i}><span>Satz {i+1}</span><div className="comparison-track"><div style={{width:((value??0)/maxSet*100)+'%',background:lineColors[i]}}/></div><b style={{color:lineColors[i]}}>{value??'–'}</b></div>)}
+        {comparison.map((value,i)=><div className="comparison-row" key={i}><span>Satz {nums[i]}</span><div className="comparison-track"><div style={{width:((value??0)/maxSet*100)+'%',background:color(nums[i])}}/></div><b style={{color:color(nums[i])}}>{value??'–'}</b></div>)}
       </section>}
     </div>
   );

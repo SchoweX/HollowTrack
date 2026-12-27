@@ -1,3 +1,5 @@
+import {restoreFolder} from '../folderArchive';
+import type {Kategorie,Bereich} from '../types';
 import {useState} from 'react';
 import type {Struktur,Tracker,Tagesdatensatz} from '../types';
 import {formatDate,clone} from '../utils';
@@ -52,11 +54,10 @@ export function Archive({structure,days,setStructure,setDays}:{
     setStructure(deleteStructureElement(structure,'tracker',t.id));
   }
 
-  return <details className="ht-block">
-    <summary>Tracker-Archiv · {list.length}</summary>
-    {!list.length&&<p>Noch keine archivierten Tracker.</p>}
-    {list.map(t=>{
-      const a=t.archive!;
+  
+  function card(t:Tracker){
+    if(t.archive?.group)return <p key={t.id}>↳ {t.name}</p>;
+    const a=t.archive!;
       const target=targets[t.id]??areas.find(v=>v.id===a.areaId)?.id??'';
       const count=days.filter(d=>[...Object.keys(d.messwerte),
         ...Object.keys(d.ereignisse)].some(k=>belongs(k,t.id))).length;
@@ -75,7 +76,56 @@ export function Archive({structure,days,setStructure,setDays}:{
           onClick={()=>restore(t,target)}>Reaktivieren</button>
         <button className="button" style={{color:'#ffadba'}}
           onClick={()=>erase(t)}>Endgültig löschen</button>
-      </article>
-    })}
-  </details>;
+      </article>;
+  }
+
+  function info(item:Kategorie|Bereich,locked=false){
+    const a=item.archive;
+    if(!a)return null;
+
+    const cat='bereichIds' in item;
+
+    return <div className="ht-fields">
+      <small>{formatDate(a.date)} · {a.reason||'Ohne Begründung'}</small>
+      {!locked&&<button type="button" className="button" onClick={()=>
+        setStructure(restoreFolder(structure,cat?'kategorie':'bereich',item.id))}>
+        {cat?'Kategorie':'Bereich'} reaktivieren
+      </button>}
+    </div>;
+  }
+
+  const shown=new Set<string>();
+
+  const tree=structure.kategorien.map(c=>{
+    const folders=structure.bereiche.filter(b=>c.bereichIds.includes(b.id)&&
+      (b.archive||list.some(t=>b.trackerIds.includes(t.id))));
+
+    if(!c.archive&&!folders.length)return null;
+
+    return <details className="ht-block" key={c.id}>
+      <summary>{c.name}{c.archive?' · archiviert':''}</summary>
+      {info(c)}
+
+      {folders.map(b=>{
+        const items=list.filter(t=>b.trackerIds.includes(t.id));
+
+        items.forEach(t=>shown.add(t.id));
+
+        return <details className="ht-block" key={b.id}>
+          <summary>{b.name} · {items.length}
+            {b.archive&&b.archive.group!==c.archive?.group?' · separat archiviert':''}
+          </summary>
+          {info(b,!!c.archive)}
+          {items.map(card)}
+        </details>
+      })}
+    </details>
+  });
+
+  return <div className="ht-fields">
+    <strong>Archiv · {list.length} Tracker</strong>
+    {!tree.some(Boolean)&&!list.length&&<p>Das Archiv ist leer.</p>}
+    {tree}
+    {list.filter(t=>!shown.has(t.id)).map(card)}
+  </div>;
 }

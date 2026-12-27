@@ -1,3 +1,4 @@
+import {pauseFor} from './LevelSettings';
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, Square } from 'lucide-react';
 import { timerConfig, useTimerTools } from './TrainingTools';
@@ -26,7 +27,7 @@ function elapsed(clock: Clock) {
   return clock.elapsedMs + (clock.phase === 'running' ? Math.max(0, Date.now() - clock.startedAt) : 0);
 }
 
-export function TrainingPauseTimer({ trainingsart }: { trainingsart: string }) {
+export function TrainingPauseTimer({ trainingsart,offset=0 }: { trainingsart:string;offset?:number }) {
   const [preferences, setPreferences] = useState(loadPausePreferences);
   const { mode, manualSeconds } = preferences;
   const [config] = useState(timerConfig);
@@ -35,7 +36,9 @@ export function TrainingPauseTimer({ trainingsart }: { trainingsart: string }) {
   const automaticSeconds = trainingsart
     ? config.pauses[trainingsart] ?? DEFAULT_PAUSE_SECONDS[trainingsart] ?? 0
     : 0;
-  const duration = mode === 'manual' ? manualSeconds : automaticSeconds;
+  
+  const base=mode==='manual'?manualSeconds:automaticSeconds;
+  const duration=pauseFor(base,offset);
   const isCount = mode === 'count';
   const limitMs = duration * 1000;
 
@@ -144,7 +147,7 @@ export function TrainingPauseTimer({ trainingsart }: { trainingsart: string }) {
             {trainingsart && duration > 0 ? (
               <>
                 <span>Pausenzeit</span>
-                <strong>{formatPause(duration)}</strong>
+                <strong>{formatPause(base)}</strong>
                 <span className="sport-pause-setting__hint">aus Sport-Einstellungen</span>
               </>
             ) : (
@@ -161,6 +164,12 @@ export function TrainingPauseTimer({ trainingsart }: { trainingsart: string }) {
             onChange={seconds => updatePreferences({ ...preferences, manualSeconds: seconds })}
           />
         )}
+
+        {!isCount&&base>0&&<div className="sport-pause-setting">
+          <span>Pause mit Stufe</span>
+          <strong>{formatPause(duration)}</strong>
+          <small>{duration>=base?'+':''}{duration-base} Sek.</small>
+        </div>}
         {isCount && (
           <span className="sport-pause-setting__hint">Stoppuhr zählt die verstrichene Pausenzeit ab Start.</span>
         )}

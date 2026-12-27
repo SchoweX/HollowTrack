@@ -66,8 +66,8 @@ export function Modal({
   const extra=isTracker&&!isRename;
   const choices=['Auswahlliste','Mehrfachauswahl'].includes(inputType);
   const isMove = modal.mode === "move";
-  const categories = structure.kategorien.filter((item) => item.aktiv);
-  const areas = structure.bereiche.filter((item) => item.aktiv);
+  const categories = structure.kategorien.filter(item=>item.aktiv&&!item.archive);
+  const areas = structure.bereiche.filter(item=>item.aktiv&&!item.archive);
   const title = isMove
     ? "Bereich verschieben"
     : isRename
@@ -305,7 +305,9 @@ export function Modal({
                         "Dauer",
                         "Mehrfachauswahl",
                       ].map((option) => (
-                        <option key={option}>{option}</option>
+                        <option key={option} value={option}>
+  {option==='Bewertung 0 bis 10'?'Bewertung':option}
+</option>
                       ))}
                     </select>
                   </label>
@@ -335,7 +337,33 @@ export function Modal({
             </>
           ) : null}
 
-          {extra&&<ExtraEditor draft={draft} set={setDraft}
+          
+  {extra&&inputType==='Bewertung 0 bis 10'&&
+    <div className="ht-fields">
+      <fieldset>
+        <legend>Bewertungsskala</legend>
+
+        <div className="tracker-actions">
+          <label>Minimum
+            <input type="number" step="1" required
+              defaultValue={draft.scaleMin??0}
+              onChange={e=>setDraft({...draft,
+                scaleMin:e.target.value===''?undefined:e.target.valueAsNumber})}/>
+          </label>
+
+          <label>Maximum
+            <input type="number" step="1" required
+              min={(draft.scaleMin??0)+1}
+              defaultValue={draft.scaleMax??10}
+              onChange={e=>setDraft({...draft,
+                scaleMax:e.target.value===''?undefined:e.target.valueAsNumber})}/>
+          </label>
+        </div>
+
+        <small>Ganze Zahlen · Maximum größer als Minimum</small>
+      </fieldset>
+    </div>}
+  {extra&&<ExtraEditor draft={draft} set={setDraft}
             notes={trackerTyp==='notiz'} choices={choices}/>}
           <div className="modal__actions">
             <button

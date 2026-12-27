@@ -1,3 +1,4 @@
+import {Rating} from './Rating';
 import {Dumbbell} from 'lucide-react';
 import {Plus} from './TrainingTools';
 import {useState} from 'react';
@@ -91,6 +92,8 @@ function Measure({m,v,save}:{
 }){
   const [raw,set]=useState(String(v??''));
   const rating=m.kind==='Bewertung';
+  if(rating)return <Rating name={m.name} min={m.min??1} max={m.max??10}
+    value={v} save={n=>save(n==null?'':String(n))}/>;
   const invalid=raw!==''&&(
     (rating&&(!Number.isInteger(+raw)||+raw<(m.min??1)||+raw>(m.max??10)))||
     (m.kind==='Zahl'&&!Number.isInteger(+raw))
@@ -167,7 +170,7 @@ type Training={
   values:Record<string,string>;
   previousValues:Record<string,string|number>;
   change:(key:string,v:string)=>void;
-  level:number;
+  level:number;sets:number;
   stagnation:Record<string,number>;
 };
 
@@ -194,7 +197,8 @@ function SetFields({tracker,days,date,save,training}:{
   const stagnation=training?.stagnation??{};
   const change=training?.change??save;
   const level=training?.level??Number(day?.ereignisse['sport-trainingsstufe']??2);
-  const setCount=level===3?3:2;
+  
+  const setCount=training?.sets??(level===3?3:2);
   const comparisonClass = (
     currentValue: string | undefined,
     previousValue: string | number | undefined,
@@ -257,7 +261,8 @@ return (<><span className="field-label sport-tracker__name">
 
                     <div className="sport-tracker__sets">
                         <div className="sport-set-row sport-set-row--head"><span>Satz</span><span>{tracker.einheit || "Wert"}</span><span>Zuletzt</span></div>
-                        {Array.from({ length: setCount }, (_, index) => {
+                        {Array.from({length:99},(_,index)=>{
+    if(index>=setCount&&!String(values[tracker.id+'::satz-'+(index+1)]??'').trim())return null;
                           const setNumber = index + 1;
                           const setKey = `${tracker.id}::satz-${setNumber}`;
 
