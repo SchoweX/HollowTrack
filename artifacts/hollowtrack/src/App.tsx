@@ -1036,8 +1036,7 @@ const confirmDelete = () => {
               })
             }
   onCycleCategoryIcon={(category) => cycleCategoryIcon(category.id)}
-  onMoveCategory={(category, direction) =>
-    moveCategory(category.id, direction)
+  onMoveCategory={(category, direction, visibleIds) => moveCategory(category.id, direction, visibleIds)
   }
   onToggleCategory={(category) =>
     toggleStatus('kategorie', category.id)

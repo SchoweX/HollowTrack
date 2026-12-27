@@ -18,7 +18,7 @@ export type TodaySettingsTreeProps = {
   structure: Struktur;
   onEditCategory: (category: Kategorie) => void;
   onCycleCategoryIcon: (category: Kategorie) => void;
-  onMoveCategory: (category: Kategorie, direction: -1 | 1) => void;
+  onMoveCategory: (category: Kategorie, direction: -1 | 1, visibleIds: string[]) => void;
   onToggleCategory: (category: Kategorie) => void;
   onDeleteCategory: (category: Kategorie) => void;
   onEditArea: (area: Bereich) => void;
@@ -186,7 +186,7 @@ export function TodaySettingsTree({
                   type="button"
                   style={actionButtonStyle}
                   disabled={categoryIndex === 0}
-                  onClick={() => onMoveCategory(category, -1)}
+                  onClick={() => onMoveCategory(category, -1, categories.map(c=>c.id))}
                 >
                   <ArrowUp size={13} />
                   Hoch
@@ -196,7 +196,7 @@ export function TodaySettingsTree({
                   type="button"
                   style={actionButtonStyle}
                   disabled={categoryIndex === categories.length - 1}
-                  onClick={() => onMoveCategory(category, 1)}
+                  onClick={() => onMoveCategory(category, 1, categories.map(c=>c.id))}
                 >
                   <ArrowDown size={13} />
                   Runter
