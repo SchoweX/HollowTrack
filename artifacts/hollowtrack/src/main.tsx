@@ -54,7 +54,7 @@ function UpgradeBackup(){
         await plugin.save({filename,content});
 
         setSaved(true);
-        setMsg('Sicherung geschrieben. Bitte prüfe die Datei im gewählten Ordner.');
+        setMsg('Sicherung fertig. Ab Android 10 unter Download/HollowTrack, sonst im gewählten Ordner.');
 
       }catch{
         setMsg('Abgebrochen oder fehlgeschlagen. Du kannst es erneut versuchen.');
