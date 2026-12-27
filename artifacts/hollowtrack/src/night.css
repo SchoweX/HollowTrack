@@ -392,3 +392,18 @@ body{background:#030914;font-size:14px}
 .ht-scale button{
  min-width:40px;min-height:36px;color:#99defa;
  background:transparent;border:0;font-size:13px}
+
+
+/* HT iPhone Schlafanzeige */
+.app-shell .sleep-plot+label input{
+  min-width:0;
+  width:100%;
+  box-sizing:border-box;
+}
+.app-shell .sleep-plot+label input::placeholder{
+  font-size:12px;
+  opacity:.75;
+}
+.app-shell .sleep-plot+label input:placeholder-shown{
+  font-size:14px;
+}

@@ -199,13 +199,13 @@ export default function HollowScene({ page }: { page: string }) {
         <img
           ref={manRef}
           className="ht-man"
-          src="/hollowtrack-man.gif"
+          src={import.meta.env.BASE_URL+'hollowtrack-man.gif'}
           alt=""
         />
         <img
           ref={phoneRef}
           className="ht-phone"
-          src="/hollowtrack-phone.webp"
+          src={import.meta.env.BASE_URL+'hollowtrack-phone.webp'}
           alt=""
         />
         <canvas ref={canvas} />
