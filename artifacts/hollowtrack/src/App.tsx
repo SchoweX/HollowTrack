@@ -1,3 +1,4 @@
+import HollowScene from "./HollowScene";
 import { useEffect as usePageEffect, useRef as usePageRef } from "react";
 import { Sun } from 'lucide-react';
 import { TimerSettings, Status } from './components/TrainingTools';
@@ -604,6 +605,7 @@ function Home() {
 
 
   return <div className="app-shell" data-page={page}>
+    <HollowScene page={page} />
     <header className="hero">
       <a href="#/" className="brand" onClick={e=>{e.preventDefault();setSelectedDate(localDate());go('heute')}}>
         <img src="/icon-192.png" alt=""/> Hollow<span>Track</span>

@@ -1,0 +1,127 @@
+/* HollowTrack 1.2.3 - Dynamische Grafikebenen */
+
+.app-shell:has(.ht-scene)::before,
+.app-shell:has(.ht-scene)::after {
+  content: none !important;
+  animation: none !important;
+}
+
+.ht-scene {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100vw, 460px);
+  aspect-ratio: 3 / 2;
+  pointer-events: none;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.ht-landscape {
+  position: absolute;
+  inset: 0;
+  background:
+    url("/hollowtrack-mountains.png")
+    center top / cover no-repeat;
+  -webkit-mask-image: linear-gradient(
+    black 55%,
+    #000d 66%,
+    #0008 79%,
+    #0003 91%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    black 55%,
+    #000d 66%,
+    #0008 79%,
+    #0003 91%,
+    transparent 100%
+  );
+}
+
+.ht-day {
+  position: absolute;
+  inset: 0;
+  background:
+    url("/hollowtrack-day.png")
+    center top / cover no-repeat;
+  transition: opacity 3s ease-in-out;
+}
+
+.ht-landscape::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #061122 0%,
+    #061122eb 18%,
+    #06112299 38%,
+    #06112222 65%,
+    transparent 100%
+  );
+}
+
+.ht-foreground {
+  position: absolute;
+  left: 52.15%;
+  top: 15%;
+  width: 43%;
+  aspect-ratio: 268 / 324;
+  -webkit-mask-image: linear-gradient(
+    black 65%,
+    #000c 77%,
+    #0005 90%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    black 65%,
+    #000c 77%,
+    #0005 90%,
+    transparent 100%
+  );
+}
+
+.ht-foreground > img,
+.ht-foreground > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.ht-phone,
+.ht-foreground > canvas {
+  visibility: hidden;
+}
+
+.ht-foreground > canvas {
+  visibility: visible;
+  display: none;
+}
+
+@keyframes ht-breathing {
+  0%, 100% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.012, 1.018);
+  }
+}
+
+.ht-man {
+  transform-origin: 50% 92%;
+  animation: ht-breathing 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ht-man {
+    animation: none;
+  }
+  .ht-day {
+    transition: none;
+  }
+}
