@@ -17,13 +17,13 @@ import type {
 import { getAllTrackers, recordValue } from '../records';
 import { valueExists } from '../utils';
 import { browserDialogs } from '../platform';
-import { InputField } from './InputField';
+import {TrackerFields} from './TrackerFields';
 
 type DayFormProps = {
   structure: Struktur;
   date: string;
   days: Tagesdatensatz[];
-  onField: (key:string,value:Formularwert,note?:boolean) => void;
+  legacyCategory?:string; onField: (key:string,value:Formularwert,note?:boolean) => void;
   success: string;
 };
 
@@ -32,7 +32,7 @@ export function DayForm({
   date,
   days,
   onField,
-  success,
+  legacyCategory,success,
 }: DayFormProps) {
   const record = days.find((item) => item.datum === date);
 
@@ -80,7 +80,7 @@ export function DayForm({
         .map((area) => {
           const trackerIds = new Set(area.trackerIds);
 
-          const trackers = structure.tracker.filter(
+          const trackers = [...structure.tracker].sort((a,b)=>a.position-b.position).filter(
             (tracker) => tracker.aktiv && trackerIds.has(tracker.id),
           );
 
@@ -111,10 +111,11 @@ export function DayForm({
 
     setValues(next);
     setCategoryNotes(
-      record?.kategorieNotizen ??
-        (record?.notizen && categories[0]
-          ? { [categories[0].category.id]: record.notizen }
-          : {}),
+
+      Object.keys(record?.kategorieNotizen??{}).length
+        ?record!.kategorieNotizen!
+        :record?.notizen&&legacyCategory?{[legacyCategory]:record.notizen}:{},
+
     );
   }, [date]);
 
@@ -130,19 +131,18 @@ export function DayForm({
  const actual = i===13 ? values[tracker.id] : raw;
  return <i key={i} data-missing={actual===undefined || actual==='' ? 'true':'false'} title={d.toLocaleDateString('de-DE')+' · '+(actual??'–')} style={{height:Math.min(100,Number(actual||0)*8)+'%'}}/>;
 })}</div>}
-                        <InputField
-                          item={tracker}
-                          value={values[tracker.id]}
-                          onChange={(value) => {
-                            setValues(current => ({...current, [tracker.id]:value}));
-                            onField(tracker.id,value);
-                          }}
-                        />
+
+  <TrackerFields t={tracker} days={days} date={date} save={(k,v)=>{
+    onField(k,v);
+    setValues(a=>({...a,[k]:v}));
+  }}/>
                       </div>
   );
 
   return (
     <div className="day-form">
+
+      {!categories.length&&<p>Noch keine aktiven Tracker. Öffne die Einstellungen, um einen Tracker anzulegen.</p>}
       <div className="today-folder-tree" ref={folderTreeRef}>
         {categories.map(({ category, areas }) => (
           <details

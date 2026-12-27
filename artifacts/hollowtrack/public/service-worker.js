@@ -1,4 +1,4 @@
-const CACHE_NAME = "hollowtrack-v2";
+const CACHE_NAME = "hollowtrack-v130";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

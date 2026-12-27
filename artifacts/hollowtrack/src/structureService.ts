@@ -251,7 +251,7 @@ function organizePurposeCategories(structure: Struktur): Struktur {
     );
   });
 
-  nutritionCategory.bereichIds = [...nutritionAreaIds];
+  nutritionCategory.bereichIds.push(...nutritionAreaIds);
 
   nutritionAreaIds.forEach((areaId, index) => {
     const area = result.bereiche.find((item) => item.id === areaId);
@@ -307,9 +307,9 @@ export function normalizeStructure(saved: unknown): Struktur {
 
     delete raw.ansichten;
 
-    return organizePurposeCategories(
-      raw as Struktur,
-    );
+    
+    if(raw.kategorien.some((c:Kategorie)=>c.zweck==='ernaehrung'))return raw as Struktur;
+    return organizePurposeCategories(raw as Struktur);
   }
 
   if (

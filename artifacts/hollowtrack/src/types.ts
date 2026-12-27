@@ -10,7 +10,7 @@ export type Eingabetyp =
   | 'Uhrzeit'
   | 'Dauer'
   | 'Mehrfachauswahl';
-export type TrackerTyp =
+export type TrackerTyp = 'notiz'
   | 'standard'
   | 'training'
   | 'erinnerung'
@@ -22,7 +22,8 @@ export type Feldwert = string | number | boolean | string[];
 export type Formularwert = Feldwert | undefined;
 
 export type Wertebereich = { min?: number; max?: number; einheit?: string };
-export type Tracker = {
+export type Tracker = Extra & {
+  archive?: {date:string; areaId:string; area:string; category:string; reason:string};
   id: string;
   name: string;
   icon: string;
@@ -119,3 +120,13 @@ export type PageId =
 
 export type ImportKonflikt = 'behalten' | 'uebernehmen' | 'zusammenfuehren';
 export type ImportVorschau = { tage: Tagesdatensatz[]; struktur?: Struktur; konfliktTage: string[]; neueTage: string[] };
+
+export type Metric = {
+  id:string; name:string;
+  kind:'Zahl'|'Dezimalzahl'|'Bewertung'|'Uhrzeit'|'Dauer';
+  unit?:string; min?:number; max?:number; hidden?:boolean;
+};
+export type Extra = {
+  notePlus?:'kurz'|'lang'; metrics?:Metric[];
+  einheit?:string; optionen?:string[];
+};

@@ -1,3 +1,5 @@
+import {purpose} from '../trackerLogic';
+import {MetricStats} from './MetricStats';
 import { Activity, TrendingUp } from 'lucide-react';
 import { PlusStats } from './TrainingTools';
 import { useEffect, useMemo, useState } from 'react';
@@ -73,7 +75,7 @@ function trackersForCategory(
       (tracker) =>
         tracker.aktiv &&
         trackerIds.has(tracker.id) &&
-        numericTypes.has(tracker.typ),
+        !tracker.archive,
     )
     .sort((first, second) => first.position - second.position);
 }
@@ -95,9 +97,16 @@ export function StatisticsView({
   structure,
   days,
 }: StatisticsViewProps) {
+
+  const [archived,show]=useState(false);
+  const archiveToggle=<label className="ht-tick">
+    <input type="checkbox" checked={archived} onChange={e=>show(e.target.checked)}/>
+    Archivierte Tracker anzeigen
+  </label>;
+  const old=structure.tracker.filter(t=>t.archive);
   const categoryOptions = useMemo<CategoryOption[]>(
     () =>
-      structure.kategorien
+      [...structure.kategorien
         .filter((category) => category.aktiv)
         .sort((first, second) => first.position - second.position)
         .map((category) => ({
@@ -105,7 +114,10 @@ export function StatisticsView({
           trackers: trackersForCategory(structure, category),
         }))
         .filter((item) => item.trackers.length > 0),
-    [structure],
+    ...(archived&&old.length?[{
+      category:{id:'ht-archive',name:'Archiv',bereichIds:[],aktiv:true,icon:'',position:999},
+      trackers:old}]:[])],
+    [structure,archived],
   );
 
   const [categoryId, setCategoryId] = useState(
@@ -149,12 +161,8 @@ export function StatisticsView({
     (item) => item.category.id === categoryId,
   );
 
-  const isSportCategory =
-    selectedCategory?.category.zweck === 'sport' ||
-    selectedCategory?.category.name.trim().toLocaleLowerCase('de-DE') ===
-      'sport';
 
-
+  const isSportCategory=!!selectedCategory&&purpose(selectedCategory.category)==='sport';
   const sportAreas = useMemo(() => {
     if (!isSportCategory || !selectedCategory) return [];
 
@@ -213,6 +221,12 @@ export function StatisticsView({
     selectedTrackerIds.includes(tracker.id),
   );
 
+
+  const first=selectedTrackers[0];
+  const sets=first?.erfassungsart==='saetze';
+  const text=(t:Tracker)=>!numericTypes.has(t.typ)&&t.typ!=='Ja/Nein';
+  const note=first&&!sets&&text(first);
+  const solo=(t:Tracker)=>t.erfassungsart==='saetze'||text(t);
   const [period, setPeriod] = useState<7 | 30 | 90 | 'all'>(30);
 
   const filteredDays = useMemo(() => {
@@ -246,7 +260,7 @@ export function StatisticsView({
 
         let hasNumericValue = false;
 
-        if (isSportCategory) {
+        if (sets) {
           const tracker = selectedTrackers[0];
           const messwerte = record.messwerte ?? {};
 
@@ -297,7 +311,9 @@ export function StatisticsView({
           );
         } else {
           selectedTrackers.forEach((tracker) => {
-            const value = recordValue(record, tracker);
+            
+  const raw=recordValue(record,tracker);
+  const value=typeof raw==='boolean'?Number(raw):raw;
 
             if (
               typeof value === 'number' &&
@@ -314,12 +330,12 @@ export function StatisticsView({
   }, [
     filteredDays,
     selectedTrackers,
-    isSportCategory,
+    sets,
     sportSeries,
   ]);
 
   const [comparisonDate,setComparisonDate] = useState('');
-  const comparisonDays = isSportCategory && selectedTrackers[0] ? [...filteredDays].filter(day =>
+  const comparisonDays = sets && selectedTrackers[0] ? [...filteredDays].filter(day =>
     [1,2,3].some(n => { const v=day.messwerte?.[selectedTrackers[0].id+'::satz-'+n]; return v!==undefined && v!=='' && Number.isFinite(Number(v)); })
   ).sort((a,b)=>b.datum.localeCompare(a.datum)) : [];
   const comparisonDay = comparisonDays.find(day=>day.datum===comparisonDate) ?? comparisonDays[0];
@@ -330,8 +346,9 @@ export function StatisticsView({
   const maxSet = Math.max(1,...comparison.map(v=>v??0));
 
   const toggleTracker = (trackerId: string) => {
-    if (isSportCategory) {
-      setSelectedTrackerIds([trackerId]);
+    if(isSportCategory||selectedTrackers.some(solo)||
+      availableTrackers.some(t=>t.id===trackerId&&solo(t))){
+      setSelectedTrackerIds(!isSportCategory&&selectedTrackerIds.includes(trackerId)?[]:[trackerId]);
       return;
     }
 
@@ -350,15 +367,13 @@ export function StatisticsView({
 
   if (categoryOptions.length === 0) {
     return (
-      <p className="hinweis">
-        Für das Diagramm sind noch keine aktiven Zahlen-,
-        Bewertungs- oder Dauer-Tracker vorhanden.
-      </p>
+
+      <div>{archiveToggle}<p>Keine Tracker verfügbar.</p></div>
     );
   }
 
   return (
-    <div className="statistics-view">
+    <div className="statistics-view">{archiveToggle}
       <div className="statistics-period">
           <span className="field-label">Zeitraum</span>
 
@@ -399,8 +414,7 @@ export function StatisticsView({
               );
 
               setCategoryId(nextCategoryId);
-        setSelectedAreaId('');
-        setSelectedTrackerIds([]);
+        setSelectedAreaId('');setSelectedTrackerIds(nextCategory?.trackers[0]?[nextCategory.trackers[0].id]:[]);
             }}
           >
             {categoryOptions.map(({ category }) => (
@@ -476,17 +490,27 @@ export function StatisticsView({
       <section className="statistics-chart-card">
         <div className="statistics-chart-heading">
           <div>
-            <h2><TrendingUp size={19}/>{isSportCategory ? selectedTrackers[0]?.name ?? "Trackervergleich" : "Trackervergleich"}</h2>
+            <h2><TrendingUp size={19}/>{sets||note ? first?.name ?? "Trackervergleich" : "Trackervergleich"}</h2>
             <p>{selectedCategory?.category.name}</p>
           </div>
 
           <span>
-            {isSportCategory ? (sportSeries.gewicht ? 'Wdh. / kg' : 'Wiederholungen') : `${selectedTrackers.length} von ${MAX_SELECTED_TRACKERS}`}
+            {sets ? (sportSeries.gewicht ? 'Wdh. / kg' : 'Wiederholungen') : `${selectedTrackers.length} von ${MAX_SELECTED_TRACKERS}`}
           </span>
         </div>
 
-        {isSportCategory && selectedTrackers.map(t=><PlusStats key={t.id} days={filteredDays} id={t.id}/>)}
-        {selectedTrackers.length === 0 ? (
+        {sets && selectedTrackers.map(t=><PlusStats key={t.id} days={filteredDays} id={t.id}/>)}
+        
+  {!note&&selectedTrackers.map(t=>{
+    const rows=filteredDays.filter(d=>d.messwerte[t.id+'::notiz']);
+    return rows.length?<details key={t.id}>
+      <summary>{t.name} · Notiz+</summary>
+      {rows.map(d=><p key={d.datum} style={{whiteSpace:'pre-wrap'}}>
+        {formatChartDate(d.datum)} · {String(d.messwerte[t.id+'::notiz'])}
+      </p>)}
+    </details>:null;
+  })}
+  {note?<MetricStats key={first.id} tracker={first} days={filteredDays}/>:selectedTrackers.length===0?(
           <p className="hinweis">
             Wähle mindestens einen Tracker für das Diagramm aus.
           </p>
@@ -518,7 +542,7 @@ export function StatisticsView({
 
                 <Legend />
 
-                {isSportCategory && sportSeries.satz1 ? (
+                {sets && sportSeries.satz1 ? (
               <Line
                 type="monotone"
                 dataKey="satz1"
@@ -531,7 +555,7 @@ export function StatisticsView({
               />
             ) : null}
 
-            {isSportCategory && sportSeries.satz2 ? (
+            {sets && sportSeries.satz2 ? (
               <Line
                 type="monotone"
                 dataKey="satz2"
@@ -544,7 +568,7 @@ export function StatisticsView({
               />
             ) : null}
 
-            {isSportCategory && sportSeries.satz3 ? (
+            {sets && sportSeries.satz3 ? (
               <Line
                 type="monotone"
                 dataKey="satz3"
@@ -557,7 +581,7 @@ export function StatisticsView({
               />
             ) : null}
 
-            {isSportCategory && sportSeries.gewicht ? (
+            {sets && sportSeries.gewicht ? (
               <Line
                 type="monotone"
                 dataKey="gewicht"
@@ -570,7 +594,7 @@ export function StatisticsView({
               />
             ) : null}
 
-            {!isSportCategory
+            {!sets
               ? selectedTrackers.map((tracker, index) => (
                   <Line
                     key={tracker.id}
@@ -594,7 +618,7 @@ export function StatisticsView({
             Zahlenwerte gespeichert.
           </p>
         )}
-      {isSportCategory ? (
+      {sets ? (
         <fieldset className="statistics-sport-series">
           <legend>Anzeigen</legend>
 
@@ -659,7 +683,7 @@ export function StatisticsView({
       ) : null}
 
       </section>
-      {isSportCategory && comparisonDay && <section className="statistics-chart-card set-comparison">
+      {sets && comparisonDay && <section className="statistics-chart-card set-comparison">
         <h2><Activity size={19}/>Satzvergleich</h2>
         <label className="field"><span className="field__label">Training vom</span><select value={comparisonDay.datum} onChange={e=>setComparisonDate(e.target.value)}>{comparisonDays.map(day=><option key={day.datum} value={day.datum}>{formatChartDate(day.datum)}</option>)}</select></label>
         {comparison.map((value,i)=><div className="comparison-row" key={i}><span>Satz {i+1}</span><div className="comparison-track"><div style={{width:((value??0)/maxSet*100)+'%',background:lineColors[i]}}/></div><b style={{color:lineColors[i]}}>{value??'–'}</b></div>)}

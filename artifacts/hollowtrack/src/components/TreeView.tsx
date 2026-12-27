@@ -35,7 +35,7 @@ export function TreeView({ structure }: { structure: Struktur }) {
                   const trackers = sorted(
                     area.trackerIds
                       .map((id) =>
-                        structure.tracker.find((item) => item.id === id),
+                        structure.tracker.find(item=>!item.archive&&item.id===id),
                       )
                       .filter((item): item is Tracker => Boolean(item)),
                   );

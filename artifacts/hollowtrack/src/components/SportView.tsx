@@ -1,4 +1,6 @@
-import { Plus, Status } from './TrainingTools';
+import {TrackerFields,type Write} from './TrackerFields';
+import {purpose} from '../trackerLogic';
+import { Status } from './TrainingTools';
 import { TrainingPauseTimer } from './TrainingPauseTimer';
 import type { Tagesdatensatz } from '../types';
 import { formatDate } from '../utils';
@@ -90,7 +92,7 @@ const TRAININGSARTEN = [
   },
  ] as const;
 
-type SportViewProps = {
+type SportViewProps = {save:Write;
   structure: Struktur;
   date: string;
   initialValues?: Record<string, string | number>;
@@ -110,7 +112,7 @@ export function SportView({
   previousStagnationCounts = {},
   initialLevel = 2,
   initialTrainingsart = '',
-  days, onSave,
+  days, onSave, save,
 }: SportViewProps) {
   const [level, setLevel] = useState<1 | 2 | 3>(initialLevel);
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -132,47 +134,10 @@ export function SportView({
     const weight = values[id+'::gewicht'];
     onSave(level,trainingsart,key,value,undefined,weight);
   };
-  const comparisonClass = (
-    currentValue: string | undefined,
-    previousValue: string | number | undefined,
-    previousStagnationCount = 0,
-  ) => {
-    if (
-      currentValue === undefined ||
-      currentValue.trim() === '' ||
-      previousValue === undefined
-    ) {
-      return '';
-    }
-
-    const current = Number(currentValue);
-    const previous = Number(previousValue);
-
-    if (!Number.isFinite(current) || !Number.isFinite(previous)) {
-      return '';
-    }
-
-    if (current === previous) {
-      return previousStagnationCount >= 3
-        ? 'sport-value--same'
-        : 'sport-value--better';
-    }
-    if (current > previous) return 'sport-value--better';
-    return 'sport-value--worse';
-  };
-
   const sportAreas = useMemo(() => {
-    const sportCategory = structure.kategorien.find(
-      (category) =>
-        category.aktiv &&
-        category.name.trim().toLocaleLowerCase('de-DE') === 'sport',
-    );
 
-    if (!sportCategory) {
-      return [];
-    }
-
-    return sportCategory.bereichIds
+    return structure.kategorien.filter(c=>c.aktiv&&purpose(c)==='sport')
+      .flatMap(c=>c.bereichIds)
       .map((areaId) =>
         structure.bereiche.find(
           (area) => area.id === areaId && area.aktiv,
@@ -297,107 +262,19 @@ export function SportView({
           {selectedSportArea ? (
             <div className="verwaltungsliste">
               {selectedSportArea.trackers.map((tracker) => {
-                const usesSets = tracker.erfassungsart === 'saetze';
-                const setCount = level === 3 ? 3 : 2;
 
-                return (
-                  <div key={tracker.id} className="sport-tracker">
-                    <span className="field-label sport-tracker__name">
-                      <Dumbbell size={18}/>{tracker.name}
-                    </span>
-                      {tracker.trainingsgewichtAktiv === true ||
-              tracker.trainingsgewicht !== undefined ? (
-                <label className="sport-weight-row">
-                  <span className="sport-weight-row__label">
-                    Trainingsgewicht
-                  </span>
-                  <div className="sport-weight-row__input-wrap">
-                    <input
-                      className={`field-input sport-weight-row__input ${comparisonClass(
-                        values[`${tracker.id}::gewicht`],
-                        previousValues[`${tracker.id}::gewicht`],
-                      )}`}
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="any"
-                      value={values[`${tracker.id}::gewicht`] ?? ""}
-                      onChange={(event) =>
-                        change(`${tracker.id}::gewicht`,event.target.value)
-                      }
-                      placeholder="kg"
-                    />
-                    <span className="sport-weight-row__unit">kg</span>
-                  </div>
-                </label>
-              ) : null}
-
-
-                    {usesSets ? (
-                      <div className="sport-tracker__sets">
-                        <div className="sport-set-row sport-set-row--head"><span>Satz</span><span>{tracker.einheit || "Wert"}</span><span>Zuletzt</span></div>
-                        {Array.from({ length: setCount }, (_, index) => {
-                          const setNumber = index + 1;
-                          const setKey = `${tracker.id}::satz-${setNumber}`;
-
-                          return (
-                            <div key={setKey} className="sport-set-row">
-                              <span className="sport-set-row__label">
-                                {setNumber}. Satz
-                              </span>
-
-                              <input
-                                className={`field-input sport-set-row__input ${comparisonClass(
-                          values[setKey],
-                          previousValues[setKey],
-                        )}`}
-                                type="number"
-                                inputMode="decimal"
-                                aria-label={tracker.name+" Satz "+setNumber}
-                                value={values[setKey] ?? ''}
-                                placeholder={
-                                  tracker.einheit
-                                    ? `Wert in ${tracker.einheit}`
-                                    : 'Wert'
-                                }
-                                onChange={(event) =>
-                                  change(setKey,event.target.value)
-                                }
-                              />
-                      {previousValues[setKey] !== undefined ? (
-                        <span className="sport-previous-value">
-                          {previousValues[setKey]}
-                        </span>
-                      ) : <span className="sport-previous-value">–</span>}
-                    </div>
-                          );
-                        })}
-                        <Plus id={tracker.id} days={days} date={date}
-                          update={(key,value)=>onSave(level,trainingsart,key,value)}/>
-                      </div>
-                    ) : (
-                      <input
-                        className="field-input"
-                        type="number"
-                        inputMode="decimal"
-                        value={values[tracker.id] ?? ''}
-                        placeholder={
-                          tracker.einheit
-                            ? `Wert in ${tracker.einheit}`
-                            : 'Wert'
-                        }
-                        onChange={(event) =>
-                          change(tracker.id,event.target.value)
-                        }
-                      />
-                    )}
-                  </div>
-                );
+                return <div key={tracker.id} className="sport-tracker">
+                  <TrackerFields t={tracker} days={days} date={date} save={save}
+                    training={{values,previousValues,change,level,
+                      stagnation:previousStagnationCounts}}/>
+                </div>;
               })}
             </div>
           ) : null}
 
-          <div className="verwaltung-actions">
+          <div className="sport-tracker ht-finish">
+            <strong>Trainingsabschluss</strong>
+            <span>{formatDate(date)} · {completed?'Abgeschlossen':'Offen'}</span>
             <button
               type="button"
               className="button button-primary"
@@ -419,7 +296,7 @@ export function SportView({
         </div>
       )}
 
-      <p className="form-status">Datum: {date}</p>
+      
     </section>
   );
 }

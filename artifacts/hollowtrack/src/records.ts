@@ -24,10 +24,10 @@ export function recordValue(record: Tagesdatensatz | undefined, item: Tracker): 
   }
 
   if (item.datentyp === 'Ereignis') {
-    return record.ereignisse?.[item.id];
+    return record.ereignisse?.[item.id] ?? record.messwerte[item.id];
   }
 
-  return record.messwerte[item.id];
+  return record.messwerte[item.id] ?? record.ereignisse?.[item.id];
 }
 
 export function summaryFor(record: Tagesdatensatz, structure: Struktur): string {
@@ -41,7 +41,10 @@ export function summaryFor(record: Tagesdatensatz, structure: Struktur): string 
   const sportKind = record.ereignisse['sport-trainingsart'];
   if (valueExists(sportLevel)) pieces.push(`${valueExists(sportKind) ? sportKind : 'Training'} · Stufe ${sportLevel}`);
   else if (training === true) pieces.push(`${valueExists(trainingType) ? trainingType : 'Training'}${valueExists(level) && level !== 'keine' ? ` ${level}` : ''}`); if (valueExists(bike)) pieces.push(`${formatNumber(bike)} km Fahrrad`); if (valueExists(meal) && meal !== 'keines') pieces.push(String(meal));
-  return pieces.length ? `${pieces.join(', ')}.` : 'Für diesen Tag sind noch keine Werte eingetragen.';
+  return pieces.length ? `${pieces.join(', ')}.` : (
+    Object.keys(record.messwerte).length||Object.keys(record.ereignisse).length||
+    record.notizen||Object.values(record.kategorieNotizen??{}).some(Boolean)
+    ?'Tagebucheintrag gespeichert.':'Für diesen Tag sind noch keine Werte eingetragen.');
 }
 export function mergeRecords(existing: Tagesdatensatz, incoming: Tagesdatensatz): Tagesdatensatz {
   const ereignisse = { ...existing.ereignisse, ...incoming.ereignisse };

@@ -1,3 +1,5 @@
+import {ExtraEditor} from './TrackerFields';
+import type {Extra} from '../types';
 import { Check, Trash2, X } from "lucide-react";
 
 import type {
@@ -9,7 +11,7 @@ import type {
 } from "../types";
 
 export function Modal({
-  modal,
+  draft,setDraft,modal,
   structure,
   name,
   parentId,
@@ -34,7 +36,7 @@ export function Modal({
   onClose,
   onSubmit,
 }: {
-  modal: Exclude<ModalState, null>;
+  draft:Extra;setDraft:(d:Extra)=>void;modal: Exclude<ModalState, null>;
   structure: Struktur;
   name: string;
   parentId: string;
@@ -61,6 +63,8 @@ export function Modal({
 }) {
   const isTracker = modal.type === "tracker";
   const isRename = modal.mode === "rename";
+  const extra=isTracker&&!isRename;
+  const choices=['Auswahlliste','Mehrfachauswahl'].includes(inputType);
   const isMove = modal.mode === "move";
   const categories = structure.kategorien.filter((item) => item.aktiv);
   const areas = structure.bereiche.filter((item) => item.aktiv);
@@ -213,6 +217,15 @@ export function Modal({
                   onChange={(event) => {
                     const typ = event.target.value as TrackerTyp;
                     setTrackerTyp(typ);
+    if(typ!=='training')setGewichtAktiv(false);
+    if(typ==='notiz'){
+      setDataType('Notiz');
+      setInputType('Mehrzeiliger Text')
+    }
+    if(typ==='schnellzaehler'){
+      setInputType('Zahl');
+      setDataType('Messwert')
+    }
 
                     if (typ === "training") {
                       setDataType("Messwert");
@@ -223,14 +236,14 @@ export function Modal({
                     }
                   }}
                 >
-                  <option value="standard">Standard-Tracker</option>
+                  <option value="notiz">Notiztracker</option><option value="standard">Standard-Tracker</option>
                   <option value="erinnerung">Erinnerungstracker</option>
                   <option value="training">Trainingstracker</option>
                   <option value="schnellzaehler">Schnellzähler</option>
                 </select>
               </label>
 
-              {trackerTyp === "training" ? (
+              {trackerTyp==='notiz'||trackerTyp==='schnellzaehler'?null:trackerTyp==='training'?(
                 <>
                   <p className="field__hint">
                     Für Übungen und andere Trainingswerte. Du kannst Werte
@@ -321,6 +334,9 @@ export function Modal({
               </label>
             </>
           ) : null}
+
+          {extra&&<ExtraEditor draft={draft} set={setDraft}
+            notes={trackerTyp==='notiz'} choices={choices}/>}
           <div className="modal__actions">
             <button
               className="button button--quiet"
@@ -332,7 +348,7 @@ export function Modal({
             <button
               className="button button--primary"
               type="submit"
-              disabled={(!isMove && !name.trim()) || (needsParent && !parentId)}
+              disabled={(extra&&choices&&!draft.optionen?.some(x=>x.trim()))||(!isMove && !name.trim()) || (needsParent && !parentId)}
             >
               <Check size={15} />
               Speichern

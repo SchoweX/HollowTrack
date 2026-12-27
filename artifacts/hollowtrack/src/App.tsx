@@ -1,3 +1,8 @@
+import {Archive} from './components/Archive';
+import type {Extra} from './types';
+import {purpose,writeValue} from './trackerLogic';
+import {Capacitor,registerPlugin} from '@capacitor/core';
+const backupPlugin=registerPlugin<{save(data:{filename:string;content:string}):Promise<void>}>('HollowBackup');
 import HollowScene from "./HollowScene";
 import { useEffect as usePageEffect, useRef as usePageRef } from "react";
 import { Sun } from 'lucide-react';
@@ -47,7 +52,7 @@ import {
   Folder,
   FolderOpen,
   History,
-  Leaf,
+
   Moon,
   Palette,
   Pencil,
@@ -146,7 +151,7 @@ function Home() {
   const [selectedDate, setSelectedDate] = useState(localDate);
   const [success, setSuccess] = useState('');
   const [settingsView, setSettingsView] = useState<'root' | 'today' | 'sport' | 'ernaehrung'>('root');
-  const [modal, setModal] = useState<ModalState>(null);
+  const [draft,setDraft]=useState<Extra>({});const [modal, setModal] = useState<ModalState>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: ElementTyp; id: string; name: string } | null>(null);
   const {
     backupInfo,
@@ -247,7 +252,7 @@ function Home() {
                 (item) => item.id === trackerId,
               );
 
-              if (!tracker) return [];
+              if (!tracker||tracker.archive) return [];
 
               return [{
                 type: 'tracker' as ElementTyp,
@@ -264,7 +269,7 @@ function Home() {
     [structure],
   );
 
-  const trackerItems = structure.tracker.map((item) => ({
+  const trackerItems = structure.tracker.filter(t=>!t.archive&&!structure.bereiche.some(a=>a.trackerIds.includes(t.id))).map((item) => ({
     type: 'tracker' as ElementTyp,
     id: item.id,
     name: item.name,
@@ -281,7 +286,7 @@ function Home() {
     setSuccess(message);
     browserAppPlatform.schedule(() => setSuccess(''), 3500);
   };
-  const openCreate = (type: ElementTyp) => { const category = structure.kategorien.find((item) => item.aktiv); const area = structure.bereiche.find((item) => item.aktiv); setModalName(''); setParentId(type === 'bereich' ? category?.id || '' : type === 'tracker' ? area?.id || '' : ''); setInputType('Text'); setDataType('Messwert'); setErfassungsart('einzelwert'); setTrackerTyp('standard'); setGewichtAktiv(false); setTrainingsgewicht('');
+  const openCreate = (type: ElementTyp) => {setDraft({}); const category = structure.kategorien.find((item) => item.aktiv); const area = structure.bereiche.find((item) => item.aktiv); setModalName(''); setParentId(type === 'bereich' ? category?.id || '' : type === 'tracker' ? area?.id || '' : ''); setInputType('Text'); setDataType('Messwert'); setErfassungsart('einzelwert'); setTrackerTyp('standard'); setGewichtAktiv(false); setTrainingsgewicht('');
     setSelbsteinschaetzungAktiv(false);
     setSelbsteinschaetzungName('Selbsteinschätzung');
     setModal({ mode: 'create', type }); };
@@ -294,7 +299,9 @@ function Home() {
     setParentId(target.id);
     setModal({ mode: 'move', type: 'bereich', id });
   };
-  const openEditTracker = (item: Tracker) => { setModalName(item.name); setParentId(structure.bereiche.find((area) => area.trackerIds.includes(item.id))?.id || ''); setInputType(item.typ); setDataType(item.datentyp); setErfassungsart(item.erfassungsart ?? 'einzelwert'); setTrackerTyp(item.trackerTyp ?? (item.erfassungsart === 'saetze' ? 'training' : 'standard')); setGewichtAktiv(
+  const openEditTracker = (item: Tracker) => {
+    setDraft({notePlus:item.notePlus,metrics:item.metrics,
+      einheit:item.einheit,optionen:item.optionen}); setModalName(item.name); setParentId(structure.bereiche.find((area) => area.trackerIds.includes(item.id))?.id || ''); setInputType(item.typ); setDataType(item.datentyp); setErfassungsart(item.erfassungsart ?? 'einzelwert'); setTrackerTyp(item.trackerTyp ?? (item.erfassungsart === 'saetze' ? 'training' : 'standard')); setGewichtAktiv(
     item.trainingsgewichtAktiv ??
       item.trainingsgewicht !== undefined,
   );
@@ -355,6 +362,11 @@ function Home() {
   const { moveCategory } = createCategoryActions(setStructure);
 
   const submitModal = () => {
+    const details={...draft,
+      einheit:trackerTyp==='notiz'?undefined:draft.einheit?.trim(),
+      optionen:Array.from(new Set(draft.optionen?.map(o=>o.trim()).filter(Boolean)??[])),
+      trainingsgewichtAktiv:trackerTyp==='training'&&gewichtAktiv
+    };
     const value = modalName.trim(); if (!modal || (modal.mode !== 'move' && !value)) return;
     setStructure((current) => {
       const next = clone(current);
@@ -369,12 +381,15 @@ function Home() {
         }
       } else if (modal.mode === 'rename') {
         const target = modal.type === 'kategorie' ? next.kategorien.find((item) => item.id === modal.id) : next.bereiche.find((item) => item.id === modal.id);
-        if (target) target.name = value;
+        if(target){
+ if('bereichIds' in target)target.zweck=purpose(target);
+ target.name=value;
+}
       } else if (modal.mode === 'edit') {
         if (modal.type === 'kategorie') {
           const category = next.kategorien.find((item) => item.id === modal.id);
           if (category) {
-            category.name = value;
+            category.zweck=purpose(category);category.name=value;
             category.selbsteinschaetzungAktiv =
               selbsteinschaetzungAktiv;
             category.selbsteinschaetzungName =
@@ -414,9 +429,15 @@ function Home() {
 
         const target = next.tracker.find((item) => item.id === modal.id);
         if (target) { target.name = value; target.typ = inputType; target.datentyp = dataType; target.erfassungsart = erfassungsart; target.trackerTyp = trackerTyp;
-          target.trainingsgewichtAktiv = gewichtAktiv;
-          delete target.trainingsgewicht; if (parentId) { const area = next.bereiche.find((item) => item.id === parentId); if (area && !area.trackerIds.includes(target.id)) area.trackerIds.push(target.id); } }
-      } else if (modal.type === 'kategorie') next.kategorien.push({ id: newId('kategorie'), name: value, icon: 'FolderOpen', aktiv: true, position: next.kategorien.length + 1, bereichIds: [],
+          Object.assign(target,details);
+          delete target.trainingsgewicht; if (parentId) { const area = next.bereiche.find((item) => item.id === parentId); 
+if(area&&!area.trackerIds.includes(target.id)){
+  for(const b of next.bereiche)b.trackerIds=b.trackerIds.filter(id=>id!==target.id);
+  area.trackerIds.push(target.id);
+} } }
+      } else if (modal.type === 'kategorie') next.kategorien.push({ id: newId('kategorie'),
+ zweck:settingsView==='today'?'heute':settingsView==='root'?undefined:settingsView,
+ name: value, icon: 'FolderOpen', aktiv: true, position: next.kategorien.length + 1, bereichIds: [],
         selbsteinschaetzungAktiv,
         selbsteinschaetzungName:
           selbsteinschaetzungName.trim() || 'Selbsteinschätzung'
@@ -433,7 +454,7 @@ function Home() {
             erfassungsart,
             trackerTyp,
           );
-              item.trainingsgewichtAktiv = gewichtAktiv;
+              Object.assign(item,details);
               next.tracker.push(item); if (area && !area.trackerIds.includes(item.id)) area.trackerIds.push(item.id); }
       return next;
     });
@@ -441,8 +462,34 @@ function Home() {
   };
   const toggleStatus = (type: ElementTyp, id: string) =>
     setStructure((current) => toggleStructureStatus(current, type, id));
-  const confirmDelete = () => {
-    if (!deleteTarget) return;
+  
+function archiveTracker(t:Tracker){
+  const reason=window.prompt('„'+t.name+'“ archivieren? Alle Einträge bleiben erhalten. Grund (optional)','');
+  if(reason===null)return;
+  const a=structure.bereiche.find(b=>b.trackerIds.includes(t.id));
+  const c=structure.kategorien.find(k=>k.bereichIds.includes(a?.id??''));
+
+  const archive={date:localDate(),reason:reason.trim(),areaId:a?.id??'',
+    area:a?.name??'Ohne Bereich',category:c?.name??'Ohne Kategorie'};
+
+  setStructure(old=>({...old,tracker:old.tracker.map(v=>
+    v.id===t.id?{...v,aktiv:false,archive}:v)}));
+
+  showSuccess('Tracker archiviert');
+}
+
+const confirmDelete = () => {
+    
+    if(!deleteTarget||deleteTarget.type==='tracker')return;
+
+    const ids=deleteTarget.type==='bereich'?[deleteTarget.id]:
+      structure.kategorien.find(c=>c.id===deleteTarget.id)?.bereichIds??[];
+
+    if(structure.bereiche.some(a=>ids.includes(a.id)&&a.trackerIds.length)){
+      setDeleteTarget(null);
+      window.alert('Hier gibt es noch Tracker. Verschiebe sie zuerst. Archivierte Tracker kannst du in einem anderen Bereich reaktivieren.');
+      return;
+    }
 
     setStructure((current) =>
       deleteStructureElement(current, deleteTarget.type, deleteTarget.id),
@@ -466,7 +513,7 @@ function Home() {
     if (note) {
       next.kategorieNotizen ??= {};
       if (!Object.keys(next.kategorieNotizen).length && next.notizen) {
-        const first = structure.kategorien.filter(c => c.aktiv && c.name.trim().toLocaleLowerCase('de-DE') !== 'sport')
+        const first = structure.kategorien.filter(c => c.aktiv && purpose(c)==='heute')
           .sort((a,b) => a.position-b.position)[0]?.id ?? id;
         next.kategorieNotizen[first] = next.notizen;
       }
@@ -477,13 +524,9 @@ function Home() {
       }).filter(Boolean).join('\n\n');
       return;
     }
-    const tracker = structure.tracker.find(t => t.id === id);
-    if (!tracker) return;
-    const target = tracker.datentyp === 'Ereignis' ? next.ereignisse : next.messwerte;
-    if (!valueExists(value)) delete target[id];
-    else if (['Zahl','Dezimalzahl','Bewertung 0 bis 10','Dauer'].includes(tracker.typ)) {
-      if (Number.isFinite(Number(value))) target[id] = Number(value);
-    } else target[id] = value;
+
+    const tracker=structure.tracker.find(t=>t.id===id.split('::')[0]);
+    if(tracker&&!tracker.archive)writeValue(next,tracker,id,value);
   });
 
   const saveSport = (level: number, kind: string, key?: string, value = '', done?: boolean, weight?: string) =>
@@ -496,14 +539,12 @@ function Home() {
       if (done !== undefined) events['sport-abgeschlossen'] = done;
       else if (!legacy) events['sport-abgeschlossen'] = false;
       if (!key) return;
-      if (value && !key.includes('::gewicht') && weight && Number.isFinite(Number(weight))) {
+      if (value && key.includes('::satz-') && weight && Number.isFinite(Number(weight))) {
         next.messwerte[key.split('::')[0]+'::gewicht'] = Number(weight);
       }
-      if (key.endsWith('::plus')) {
-        if (value) events[key] = value;
-        else delete events[key];
-      } else if (value === '') delete next.messwerte[key];
-      else if (Number.isFinite(Number(value))) next.messwerte[key] = Number(value);
+
+      const tracker=structure.tracker.find(t=>t.id===key.split('::')[0]);
+      if(tracker&&!tracker.archive)writeValue(next,tracker,key,value);
     });
 
   const {
@@ -518,11 +559,92 @@ function Home() {
     goHome: () => go('heute'),
     showSuccess,
   });
-  const exportData = () => { const exportedAt = new Date().toISOString(); const backup = createBackup(structure, days, exportedAt); browserFilePlatform.saveFile({ filename: `hollowtrack-sicherung-${exportedAt.slice(0, 10)}.json`, mimeType: 'application/json', content: serializeBackup(backup) }); setBackupInfo((current) => ({ ...current, letzteSicherung: exportedAt })); showSuccess('JSON-Sicherung wurde erstellt.'); };
+
+  const [notice,setNotice]=useState('');
+  const exportData=async()=>{
+    try{
+      const now=new Date().toISOString();
+      const filename='hollowtrack-'+now.slice(0,19).replace(/:/g,'-')+'Z.json';
+      const content=serializeBackup(createBackup(structure,days,now));
+
+      setNotice('Speicherort auswählen …');
+
+      if(Capacitor.getPlatform()==='android'){
+        await backupPlugin.save({filename,content});
+      }else if(typeof (window as any).showSaveFilePicker==='function'){
+        const file=await (window as any).showSaveFilePicker({suggestedName:filename});
+        const writer=await file.createWritable();
+        await writer.write(content);
+        await writer.close();
+      }else{
+        browserFilePlatform.saveFile({filename,content,mimeType:'application/json'});
+        setNotice('Download angefordert. Bitte in den Browser-Downloads prüfen: '+filename);
+        return;
+      }
+
+      setBackupInfo(current=>({...current,letzteSicherung:now}));
+      setNotice('JSON im gewählten Speicherort gespeichert.');
+
+    }catch(error:any){
+      setNotice(error?.code==='CANCEL'||error?.name==='AbortError'?
+        'Speichern abgebrochen.':'Sicherung fehlgeschlagen. Bitte erneut versuchen.');
+    }
+  };
   const prepareImport = async (file: ImportFile) => {
     try {
+      
+      setImportPreview(null);
+      setImportMessage('');
+      setNotice('');
       const parsed = parseBackup(await readFileText(file));
+      
       const prepared = prepareBackupImport(parsed);
+      const raw=prepared.struktur;
+      const obj=(v:unknown)=>!!v&&typeof v==='object'&&!Array.isArray(v);
+
+      const validDate=(v:string)=>typeof v==='string'&&
+        /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)&&
+        new Date(v).toISOString().slice(0,10)===v;
+
+      const names=(v:{id:string;name:string}[])=>Array.isArray(v)&&
+        v.every(x=>typeof x.id==='string'&&x.id&&typeof x.name==='string')&&
+        new Set(v.map(x=>x.id)).size===v.length;
+
+      if(!raw||!(Array.isArray(raw.kategorien)||'oberordner' in raw))
+        throw Error();
+
+      const restored=normalizeStructure(raw);
+
+      if(!names(restored.kategorien)||!names(restored.bereiche)||
+         !names(restored.tracker)||
+         restored.kategorien.some(c=>!Array.isArray(c.bereichIds)))
+        throw Error();
+
+      for(const t of restored.tracker){
+        if(t.metrics!=null&&!names(t.metrics))throw Error();
+
+        if(t.optionen!=null&&(!Array.isArray(t.optionen)||
+           t.optionen.some(o=>typeof o!=='string')))throw Error();
+
+        if(t.archive){
+          if(!validDate(t.archive.date))throw Error();
+          t.aktiv=false;
+        }
+      }
+
+      const seen=new Set<string>();
+
+      for(const d of prepared.tage){
+        if(!validDate(d.datum)||seen.has(d.datum)||
+           !obj(d.messwerte)||!obj(d.ereignisse))throw Error();
+
+        seen.add(d.datum);
+        d.notizen??='';
+
+        if(typeof d.notizen!=='string'||(d.kategorieNotizen!=null&&
+          (!obj(d.kategorieNotizen)||Object.values(d.kategorieNotizen)
+            .some(v=>typeof v!=='string'))))throw Error();
+      }
 
       const unique = [
         ...new Map(
@@ -546,7 +668,7 @@ function Home() {
 
       setImportPreview({
         tage: unique,
-        struktur: prepared.struktur,
+        struktur: restored,
         konfliktTage: conflictTage,
         neueTage,
       });
@@ -554,10 +676,50 @@ function Home() {
       setImportMessage('');
     } catch {
       setImportMessage(
-        'Die Datei konnte nicht gelesen werden. Bitte wähle eine gültige HollowTrack-JSON-Datei.',
+        'Import abgebrochen. Prüfe Dateiformat, Struktur und doppelte Tagesdaten.',
       );
     }
   };
+
+  const freshImport=!!importPreview&&days.length===0&&
+    JSON.stringify(structure)===JSON.stringify(normalizeStructure(null));
+
+  function combineBackup(incoming:Struktur){
+    if(freshImport)return incoming;
+
+    const add=clone(incoming);
+
+    const assignedAreas=new Set(structure.kategorien.flatMap(c=>c.bereichIds));
+    const assignedTrackers=new Set(structure.bereiche.flatMap(a=>a.trackerIds));
+
+    for(const c of add.kategorien){
+      c.bereichIds=c.bereichIds.filter(id=>!assignedAreas.has(id));
+    }
+
+    for(const a of add.bereiche){
+      a.trackerIds=a.trackerIds.filter(id=>!assignedTrackers.has(id));
+    }
+
+    const result=mergeStructure(structure,add);
+
+    for(const t of result.tracker){
+      const other=add.tracker.find(x=>x.id===t.id);
+      if(!other)continue;
+
+      const fields=(other.metrics??[]).filter(m=>!t.metrics?.some(f=>f.id===m.id));
+
+      if(fields.length)t.metrics=[...(t.metrics??[]),...fields];
+
+      if(other.optionen?.length){
+        t.optionen=Array.from(new Set([...(t.optionen??[]),...other.optionen]));
+      }
+
+      if(!t.notePlus&&other.notePlus)t.notePlus=other.notePlus;
+    }
+
+    return result;
+  }
+
   const executeImport = () => {
     if (
       !importPreview ||
@@ -569,7 +731,7 @@ function Home() {
       return;
     }
 
-    const importStructure = importPreview.struktur;
+    const importStructure = combineBackup(importPreview.struktur);
 
     setStructure(importStructure); setDays((current) => { const result = [...current]; importPreview.tage.forEach((incoming) => { const index = result.findIndex((item) => item.datum === incoming.datum); if (index < 0) result.push(incoming); else if (importDecisions[incoming.datum] === 'uebernehmen') result[index] = incoming; else if (importDecisions[incoming.datum] === 'zusammenfuehren') result[index] = mergeRecords(result[index], incoming); }); return result; }); setBackupInfo((current) => ({ ...current, letzterImport: new Date().toISOString() })); setImportPreview(null); setImportMessage('Import erfolgreich abgeschlossen.'); showSuccess('Daten wurden erfolgreich importiert.'); };
 
@@ -583,11 +745,13 @@ function Home() {
   });
   const title = navigation.find(item => item.id === page)?.label;
   const dated = ['heute','sport','ernaehrung'].includes(page);
-  const today = <section className="module module--intro" id="heute"><DayForm key={selectedDate} structure={{
+  const today = <section className="module module--intro" id={page}><DayForm
+ legacyCategory={sorted(structure.kategorien).find(c=>c.aktiv&&purpose(c)==='heute')?.id}
+ key={page+selectedDate} structure={{
   ...structure,
   kategorien: structure.kategorien.filter(
     (category) =>
-      category.name.trim().toLocaleLowerCase('de-DE') !== 'sport',
+      purpose(category)===page,
   ),
 }} date={selectedDate} days={days} onField={saveField} success={success} /></section>;
   const settings = <><SectionHeader eyebrow="Verwaltung" title="Einstellungen" description="Verwalte Kategorien, Bereiche und Tracker. Sichere deine lokalen Daten." icon={Settings} /><div className="settings-intro"><CircleHelp size={16} /><span>Tracker werden direkt ihren Bereichen zugeordnet. Diätmodus und externe Anbindungen sind für spätere Funktionen vorbereitet.</span></div><div className="verwaltung-aktionen"><button className="button button--primary" type="button" onClick={() => openCreate('kategorie')}><Plus size={15} />Neue Kategorie</button><button className="button" type="button" onClick={() => openCreate('bereich')}><Plus size={15} />Neuer Bereich</button><button className="button" type="button" onClick={() => openCreate('tracker')}><Plus size={15} />Neuer Tracker</button></div><div className="verwaltungsliste">{[...flattenedItems, ...trackerItems].map((item) => <AdminItem
@@ -597,11 +761,19 @@ function Home() {
   openEditTracker={openEditTracker}
   openEditStructureItem={openEditStructureItem}
   openRename={openRename}
-  setDeleteTarget={setDeleteTarget}
+  setDeleteTarget={(item:typeof deleteTarget)=>{
+ if(item?.type==='tracker'){
+  const t=structure.tracker.find(v=>v.id===item.id);
+  if(t)archiveTracker(t);
+ }else setDeleteTarget(item);
+}}
   cycleCategoryIcon={cycleCategoryIcon}
   moveCategory={moveCategory}
   openMoveArea={openMoveArea}
-/>)}</div><section className="backup-panel"><div className="backup-panel__heading"><div><p className="module__eyebrow">Datensicherung</p><h3 className="backup-panel__title">Lokale Daten verwalten</h3></div><FileJson size={22} /></div><p className="backup-warning">Die Daten werden nur auf diesem Gerät und in diesem Browser gespeichert. Regelmäßige JSON-Exporte werden empfohlen.</p><div className="backup-stats"><span><strong>{days.length}</strong> gespeicherte Tage</span><span>Letzte Sicherung: <strong>{formatDateTime(backupInfo.letzteSicherung)}</strong></span><span>Letzter Import: <strong>{formatDateTime(backupInfo.letzterImport)}</strong></span></div><div className="backup-actions"><button className="button button--primary" type="button" onClick={exportData}><Download size={15} />Daten als JSON exportieren</button><JsonFilePicker onFile={(file) => void prepareImport(file)} /></div>{importMessage ? <p className="save-success" role="status"><Check size={14} />{importMessage}</p> : null}{importPreview ? <div className="import-preview"><h3>Importvorschau</h3><p>{importPreview.neueTage.length} neue Datensätze · {importPreview.konfliktTage.length} bereits vorhanden</p>{importPreview.konfliktTage.map((date) => <label className="import-conflict" key={date}><span>{formatDate(date)}</span><select value={importDecisions[date]} onChange={(event) => setImportDecisions((current) => ({ ...current, [date]: event.target.value as ImportKonflikt }))}><option value="behalten">Vorhandenen Eintrag behalten</option><option value="uebernehmen">Importierten Eintrag übernehmen</option><option value="zusammenfuehren">Datensätze zusammenführen</option></select></label>)}<div className="modal__actions"><button className="button button--quiet" type="button" onClick={() => setImportPreview(null)}>Import abbrechen</button><button className="button button--primary" type="button" onClick={executeImport}><Check size={14} />Import durchführen</button></div></div> : null}</section></>;
+/>)}</div><section className="backup-panel"><div className="backup-panel__heading"><div><p className="module__eyebrow">Datensicherung</p><h3 className="backup-panel__title">Lokale Daten verwalten · 1.3.0</h3></div><FileJson size={22} /></div><p className="backup-warning">Die Daten werden nur auf diesem Gerät und in diesem Browser gespeichert. Regelmäßige JSON-Exporte werden empfohlen.</p><div className="backup-stats"><span><strong>{days.length}</strong> gespeicherte Tage</span><span>Letzte Sicherung: <strong>{formatDateTime(backupInfo.letzteSicherung)}</strong></span><span>Letzter Import: <strong>{formatDateTime(backupInfo.letzterImport)}</strong></span></div><div className="backup-actions"><button className="button button--primary" type="button" onClick={exportData}><Download size={15} />Daten als JSON exportieren</button><JsonFilePicker onFile={(file) => void prepareImport(file)} /></div>{notice&&<p role="status" style={{overflowWrap:'anywhere'}}>{notice}</p>}{importMessage ? <p className="save-success" role="status"><Check size={14} />{importMessage}</p> : null}{importPreview ? <div className="import-preview"><h3>Importvorschau</h3>
+<p>{freshImport?'Die Struktur der Sicherung wird übernommen.':
+'Lokale Tracker, Zuordnungen und Archivstatus bleiben erhalten. Fehlende Tracker, Messfelder und Auswahloptionen werden ergänzt.'}</p>
+<p>Tage außerhalb der Datei bleiben unverändert. Bei Überschneidungen ist „Behalten“ vorausgewählt.</p><p>{importPreview.neueTage.length} neue Datensätze · {importPreview.konfliktTage.length} bereits vorhanden</p>{importPreview.konfliktTage.map((date) => <label className="import-conflict" key={date}><span>{formatDate(date)}</span><select value={importDecisions[date]} onChange={(event) => setImportDecisions((current) => ({ ...current, [date]: event.target.value as ImportKonflikt }))}><option value="behalten">Vorhandenen Eintrag behalten</option><option value="uebernehmen">Importierten Eintrag übernehmen</option><option value="zusammenfuehren">Datensätze zusammenführen</option></select></label>)}<div className="modal__actions"><button className="button button--quiet" type="button" onClick={() => setImportPreview(null)}>Import abbrechen</button><button className="button button--primary" type="button" onClick={executeImport}><Check size={14} />Import durchführen</button></div></div> : null}</section></>;
 
 
   return <div className="app-shell" data-page={page}>
@@ -616,7 +788,7 @@ function Home() {
       </label>}
     </header>
     <nav className="dock" aria-label="Hauptnavigation">
-      {['heute','sport','statistik','verlauf','einstellungen'].map(key=>{
+      {['heute','sport','ernaehrung','statistik','verlauf','einstellungen'].map(key=>{
         const {id,label,icon:Icon}=navigation.find(item=>item.id===key)!;
         return <a key={id} aria-label={label} href={'#'+pathForPage(id)} aria-current={page===id?'page':undefined}
           className={id==='einstellungen'?'gear':''} onClick={event=>{event.preventDefault();setSettingsView('root');go(id);window.scrollTo({top:0,behavior:'instant'})}}>
@@ -650,7 +822,7 @@ function Home() {
       description="Trainingsart, Trainingsstufe und deine Übungs-Tracker erfassen."
       icon={Dumbbell}
     />
-    <SportView key={selectedDate} days={days}
+    <SportView save={saveField} key={selectedDate} days={days}
   structure={structure}
   date={selectedDate}
   initialValues={(() => {
@@ -824,23 +996,10 @@ function Home() {
   onSave={saveSport}
 />
   </section>
-) : page === 'ernaehrung' ? (
-  <section className="module">
-    <SectionHeader
-      eyebrow="Ernährung"
-      title="Ernährung"
-      description="Ernährungswerte deiner gespeicherten Tage werden über zentrale Tracker erfasst."
-      icon={Utensils}
-    />
-    <EmptyState
-      text="Nutze „Heute“, um Ernährung zu erfassen."
-      icon={Leaf}
-    />
-  </section>
-) : page === 'einstellungen' ? <section className="module module--wide">{settingsView === 'root' ? <><SectionHeader eyebrow="Einstellungen" title="Einstellungen" description="Allgemeine Einstellungen und Verwaltung von HollowTrack." icon={Settings} /><div className="settings-overview__actions">
+) : page === 'ernaehrung' ? (today) : page === 'einstellungen' ? <section className="module module--wide">{settingsView === 'root' ? <><SectionHeader eyebrow="Einstellungen" title="Einstellungen" description="Allgemeine Einstellungen und Verwaltung von HollowTrack." icon={Settings} /><div className="settings-overview__actions">
 
 
-<button className="button" onClick={()=>go('tracker')}>Tracker anzeigen</button>
+<Archive structure={structure} days={days} setStructure={setStructure} setDays={setDays}/><button className="button" onClick={()=>go('tracker')}>Tracker anzeigen</button>
 <button className="button" onClick={()=>go('ernaehrung')}>Ernährung öffnen</button>
 <button className="button button--primary settings-overview__button" type="button" onClick={() => setSettingsView('today')}>Heute einstellen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('sport')}>Sport-Einstellungen</button><button className="button settings-overview__button" type="button" onClick={() => setSettingsView('ernaehrung')}>Ernährungseinstellungen</button></div><div className="settings-root-backup">{settings}</div></> : <><div className="verwaltung-aktionen"><button className="button" type="button" onClick={() => setSettingsView('root')}>← Zurück zu Einstellungen</button></div><div className="settings-today-content">{settingsView === 'sport' && <TimerSettings />}<TodaySettingsTree
   categoryPurpose={settingsView === 'today' ? 'heute' : settingsView}
@@ -980,13 +1139,7 @@ function Home() {
   onToggleTracker={(tracker) =>
     toggleStatus('tracker', tracker.id)
   }
-  onDeleteTracker={(tracker) =>
-    setDeleteTarget({
-      type: 'tracker',
-      id: tracker.id,
-      name: tracker.name,
-    })
-  }
+  onDeleteTracker={archiveTracker}
   onCreateCategory={() => openCreate('kategorie')}
   onCreateArea={(category) => {
     setModalName('');
@@ -994,6 +1147,8 @@ function Home() {
     setModal({ mode: 'create', type: 'bereich' });
   }}
   onCreateTracker={(area) => {
+    setDraft({});setTrackerTyp('standard');
+    setGewichtAktiv(false);setTrainingsgewicht('');
     setModalName('');
     setParentId(area.id);
     setInputType('Text');
@@ -1001,7 +1156,7 @@ function Home() {
     setErfassungsart('einzelwert');
     setModal({ mode: 'create', type: 'tracker' });
   }}
-/></div></>}</section> : null}</main><footer className="app-footer"><p>HollowTrack · persönlich, lokal, übersichtlich</p></footer>{modal ? <Modal modal={modal} structure={structure} name={modalName} parentId={parentId} inputType={inputType} dataType={dataType} trackerTyp={trackerTyp} erfassungsart={erfassungsart} gewichtAktiv={gewichtAktiv} trainingsgewicht={trainingsgewicht} selbsteinschaetzungAktiv={selbsteinschaetzungAktiv} selbsteinschaetzungName={selbsteinschaetzungName} setName={setModalName} setParentId={setParentId} setInputType={setInputType} setDataType={setDataType} setTrackerTyp={setTrackerTyp} setErfassungsart={setErfassungsart} setGewichtAktiv={setGewichtAktiv} setTrainingsgewicht={setTrainingsgewicht} setSelbsteinschaetzungAktiv={setSelbsteinschaetzungAktiv} setSelbsteinschaetzungName={setSelbsteinschaetzungName} onClose={() => setModal(null)} onSubmit={submitModal} /> : null}{deleteTarget ? <DeleteModal name={deleteTarget.name} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} /> : null}{detailRecord ? <DayDetail record={detailRecord} structure={structure} onClose={() => setDetailRecord(null)} onEdit={(section) => {
+/></div></>}</section> : null}</main><footer className="app-footer"><p>HollowTrack · persönlich, lokal, übersichtlich</p></footer>{modal ? <Modal draft={draft} setDraft={setDraft} modal={modal} structure={structure} name={modalName} parentId={parentId} inputType={inputType} dataType={dataType} trackerTyp={trackerTyp} erfassungsart={erfassungsart} gewichtAktiv={gewichtAktiv} trainingsgewicht={trainingsgewicht} selbsteinschaetzungAktiv={selbsteinschaetzungAktiv} selbsteinschaetzungName={selbsteinschaetzungName} setName={setModalName} setParentId={setParentId} setInputType={setInputType} setDataType={setDataType} setTrackerTyp={setTrackerTyp} setErfassungsart={setErfassungsart} setGewichtAktiv={setGewichtAktiv} setTrainingsgewicht={setTrainingsgewicht} setSelbsteinschaetzungAktiv={setSelbsteinschaetzungAktiv} setSelbsteinschaetzungName={setSelbsteinschaetzungName} onClose={() => setModal(null)} onSubmit={submitModal} /> : null}{deleteTarget ? <DeleteModal name={deleteTarget.name} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} /> : null}{detailRecord ? <DayDetail record={detailRecord} structure={structure} onClose={() => setDetailRecord(null)} onEdit={(section) => {
           selectHistoryDay(detailRecord);
           go(section);
         }} onDelete={() => deleteHistoryDay(detailRecord)} /> : null}</div>;

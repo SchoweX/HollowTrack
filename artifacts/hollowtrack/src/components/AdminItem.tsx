@@ -128,7 +128,7 @@ export function AdminItem({
             }
           >
             <Trash2 size={14} />
-            Löschen
+            {item.type==='tracker'?'Archivieren':'Löschen'}
           </button>
         </div>
       ) : null}

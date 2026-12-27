@@ -1,4 +1,6 @@
-import { Status, PlusHistory } from './TrainingTools';
+import {purpose,extras} from '../trackerLogic';
+import {readPlusEntries} from '../plusRecords';
+import { Status } from './TrainingTools';
 import { useState } from 'react';
 import { Pencil, Trash2, X } from 'lucide-react';
 
@@ -45,7 +47,7 @@ function getCategoryTrackers(
   );
 
   return structure.tracker.filter(
-    (tracker) => trackerIds.has(tracker.id) && tracker.aktiv,
+    (tracker) => trackerIds.has(tracker.id),
   );
 }
 
@@ -70,33 +72,37 @@ export function DayDetail({
           : null;
 
   const activeCategories = [...structure.kategorien]
-    .filter((category) => category.aktiv)
+    
     .sort((a, b) => a.position - b.position);
 
   const selectedCategories = activeCategories.filter((category) => {
-    const name = category.name.trim().toLocaleLowerCase('de-DE');
-    const isSport = name === 'sport';
-    const isNutrition = name === 'ernährung' || name === 'ernaehrung';
 
-    if (selectedSection === 'sport') return isSport;
-    if (selectedSection === 'ernaehrung') return isNutrition;
-    if (selectedSection === 'heute') return !isSport && !isNutrition;
-
-    return false;
+    return purpose(category)===selectedSection;
   });
 
   const categorySections = selectedCategories
-    .map((category, categoryIndex) => {
+    .map((category) => {
       const entries = getCategoryTrackers(structure, category.id)
-        .map((tracker) => ({
-          tracker,
-          value: recordValue(record, tracker),
-        }))
-        .filter(({ value }) => valueExists(value));
+
+        .map(tracker=>{
+          const value=recordValue(record,tracker);
+          const main=valueExists(value)?formatTrackerValue(value)+
+            (tracker.einheit?' '+tracker.einheit:''):'';
+
+          const plus=readPlusEntries(record,tracker.id).map((row,i)=>
+            ['Satz + '+(i+1),row.name,row.kg&&row.kg+' kg',row.reps&&row.reps+' Wdh.']
+              .filter(Boolean).join(' · '));
+
+          const lines=[main,...extras(tracker,record),...plus].filter(Boolean);
+
+          return {tracker,value:lines.join('\n')};
+        }).filter(e=>e.value.length>0);
 
       const assessment =
         record.kategorieNotizen?.[category.id] ??
-        (categoryIndex === 0 ? record.notizen : '');
+        (!Object.keys(record.kategorieNotizen??{}).length&&
+         category.id===activeCategories.find(c=>c.aktiv&&purpose(c)==='heute')?.id
+         ?record.notizen:'');
 
       return {
         category,
@@ -146,7 +152,7 @@ export function DayDetail({
 
         <div className="detail-category-list">
           {(!selectedSection || selectedSection==='sport') && <Status day={record}/>}
-          {selectedSection==='sport' && <PlusHistory day={record} structure={structure}/>}
+          
           {selectedSection === null ? (
             <div className="detail-section-picker">
               <button
@@ -190,12 +196,11 @@ export function DayDetail({
                         className="detail-row"
                         key={tracker.id}
                       >
-                        <span>{tracker.name}</span>
 
-                        <strong>
-                          {formatTrackerValue(value)}
-                          {tracker.einheit ? ` ${tracker.einheit}` : ''}
-                        </strong>
+  <span>{tracker.name}{tracker.archive?' · Archiv':''}</span>
+  <strong style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',minWidth:0}}>
+    {value}
+  </strong>
                       </div>
                     ))}
                   </div>
@@ -205,7 +210,7 @@ export function DayDetail({
                   </p>
                 )}
 
-                {category.selbsteinschaetzungAktiv ? (
+                {category.selbsteinschaetzungAktiv||assessment.trim() ? (
                   assessment.trim() ? (
                     <div className="detail-notes">
                       <strong>

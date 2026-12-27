@@ -230,7 +230,7 @@ export function TodaySettingsTree({
 
               const trackers = byPosition(
                 structure.tracker.filter((tracker) =>
-                  trackerIds.has(tracker.id),
+                  !tracker.archive&&trackerIds.has(tracker.id),
                 ),
               );
 
@@ -424,7 +424,7 @@ export function TodaySettingsTree({
                             }}
                           >
                             <Trash2 size={13} />
-                            Löschen
+                            Archivieren
                           </button>
                         </div>
                       ) : null}

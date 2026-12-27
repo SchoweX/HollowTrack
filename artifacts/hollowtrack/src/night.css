@@ -274,3 +274,93 @@ body{background:#030914;font-size:14px}
     animation: none;
   }
 }
+
+.ht-fields,.ht-fields fieldset,.ht-fields label,.app-shell .ht-finish{
+ display:grid;gap:10px;min-width:0}
+.ht-fields{width:100%;overflow-wrap:anywhere}
+.ht-finish span{color:#8cdfff}
+.ht-finish .button{width:100%;justify-content:center}
+.app-shell .ht-fields textarea{
+ box-sizing:border-box;width:100%;min-height:84px;resize:vertical;
+ background:#081526;color:#ebf6ff;padding:10px;border-radius:11px;
+ border:1px solid #9dceff38;font-size:16px}
+
+.app-shell .dock a:not(.gear){min-width:0;font-size:clamp(10px,2.7vw,12px)}
+.ht-fields .field,.ht-fields .rating,.ht-fields .tracker-actions label{min-width:0}
+.app-shell .ht-fields .rating label{display:flex}
+.app-shell .ht-fields .ht-tick,.ht-fields .tracker-actions{display:flex;gap:10px;align-items:center}
+.ht-fields .tracker-actions{flex-wrap:wrap}
+.ht-fields .tracker-actions label{flex:1}
+.ht-fields .field__label{white-space:normal}
+.app-shell .sleep-plot+.ht-fields label input{font-size:23px;background:none;border:0;color:white}
+
+.ht-block{width:100%;padding:12px;border:1px solid #9cd8ff35;border-radius:16px;background:#102039bb}
+.ht-block summary,.ht-fields small{color:#8cdfff}
+.ht-block article{border-top:1px solid #9cd8ff38;padding:12px 0}
+.ht-block select{width:100%;min-width:0}
+
+/* HollowTrack 1.3 – Eingaben und Archiv */
+.ht-fields fieldset,.ht-block{
+ box-sizing:border-box;min-width:0;margin:6px 0;padding:12px;
+ background:#102039bb;border:1px solid #9cd8ff35;border-radius:16px}
+
+.ht-fields legend,.ht-block summary,.ht-fields summary{
+ color:#8cdfff;font-weight:600;cursor:pointer}
+
+.ht-block summary,.ht-fields summary{padding:7px 0}
+.ht-fields label{color:#d5e5f6}
+
+.ht-fields :is(input,textarea,select,button){
+ box-sizing:border-box;min-width:0;max-width:100%}
+
+.ht-fields label>:is(input:not([type=checkbox]),select){
+ width:100%;min-height:42px;border-radius:11px;background:#081526;
+ color:#ebf6ff;padding:9px;border:1px solid #9dceff38;font-size:16px}
+
+.ht-fields :is(input,textarea,select):focus{
+ outline:2px solid #70dcff;outline-offset:1px}
+
+.app-shell .ht-fields .rating input[type=number]{
+ width:49px;min-height:32px;padding:4px;text-align:center}
+
+.app-shell .ht-fields .rating button{min-width:0}
+
+.ht-fields .tracker-actions button{
+ min-height:42px;min-width:42px;padding:8px 13px;
+ border:1px solid #70dcff38;border-radius:11px;
+ background:#15304a;color:#a6eaff;font-size:16px}
+
+.ht-fields button:disabled{opacity:.42}
+
+.ht-fields .ht-tick,.statistics-view>.ht-tick{
+ display:flex;flex-direction:row;align-items:center;gap:10px;
+ min-height:42px;color:#c5def5;font-size:14px}
+
+.ht-tick input[type=checkbox]{
+ width:21px;height:21px;min-height:21px;flex:none;accent-color:#70dcff}
+
+.ht-fields .ht-plus .ht-row{min-width:0}
+.ht-fields .ht-plus input{max-width:100%}
+
+.ht-fields .recharts-wrapper{font-size:11px}
+.ht-fields .recharts-cartesian-axis-tick-value{fill:#b8cce1}
+
+.ht-fields label:has(>textarea){align-items:stretch}
+
+.ht-block .ht-fields{padding:14px 0;gap:12px}
+
+.ht-block .button,.ht-finish .button{
+ min-height:44px;width:100%}
+
+.detail-row{min-width:0;overflow-wrap:anywhere}
+
+.detail-notes p,.statistics-chart-card details p{
+ white-space:pre-wrap;overflow-wrap:anywhere}
+
+.statistics-chart-card .ht-fields{
+ grid-template-columns:minmax(0,1fr)}
+
+.ht-fields .recharts-responsive-container{
+ max-width:100%;overflow:hidden}
+
+.app-shell .ht-finish{scroll-margin-bottom:96px}
