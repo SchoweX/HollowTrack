@@ -1,3 +1,5 @@
+import { CostTracker } from './CostTracker';
+import './CostTracker.css';
 import { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -20,6 +22,7 @@ import { browserDialogs } from '../platform';
 import {TrackerFields} from './TrackerFields';
 
 type DayFormProps = {
+  updateDay: (apply:(next:Tagesdatensatz)=>void)=>void;
   structure: Struktur;
   date: string;
   days: Tagesdatensatz[];
@@ -28,6 +31,7 @@ type DayFormProps = {
 };
 
 export function DayForm({
+  updateDay,
   structure,
   date,
   days,
@@ -132,10 +136,29 @@ export function DayForm({
  return <i key={i} data-missing={actual===undefined || actual==='' ? 'true':'false'} title={d.toLocaleDateString('de-DE')+' · '+(actual??'–')} style={{height:Math.min(100,Number(actual||0)*8)+'%'}}/>;
 })}</div>}
 
-  <TrackerFields t={tracker} days={days} date={date} save={(k,v)=>{
-    onField(k,v);
-    setValues(a=>({...a,[k]:v}));
-  }}/>
+  {tracker.trackerTyp==='kosten' ? (
+    <CostTracker
+      key={tracker.id+date}
+      t={tracker}
+      days={days}
+      date={date}
+      save={update=>updateDay(next=>{
+        next.kostenBuchungen??={};
+        const previous=next.kostenBuchungen[tracker.id]??[];
+        const result=update(previous);
+        if(result.length){
+          next.kostenBuchungen[tracker.id]=result;
+        }else{
+          delete next.kostenBuchungen[tracker.id];
+        }
+      })}
+    />
+  ) : (
+    <TrackerFields t={tracker} days={days} date={date} save={(k,v)=>{
+      onField(k,v);
+      setValues(a=>({...a,[k]:v}));
+    }}/>
+  )}
                       </div>
   );
 

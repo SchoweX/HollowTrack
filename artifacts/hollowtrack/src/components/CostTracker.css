@@ -1,0 +1,132 @@
+.ht-cost{
+  display:grid;
+  gap:12px;
+  width:100%;
+  min-width:0;
+}
+.ht-cost-title{
+  font-size:15px;
+  font-weight:700;
+  color:#edf7ff;
+}
+.ht-cost-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+.ht-cost-grid:empty{
+  display:none;
+}
+.ht-cost .ht-cost-quick{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:100px;
+  padding:12px 6px;
+  border-radius:17px;
+  border:1px solid #75e3ff42;
+  background:linear-gradient(145deg,#193c56,#10243b);
+  color:#e4f3ff;
+  font-size:14px;
+  cursor:pointer;
+  transition:transform .15s,background .2s,box-shadow .2s;
+  touch-action:manipulation;
+  overflow-wrap:anywhere;
+}
+.ht-cost-quick strong{
+  color:#75e3ff;
+  font-size:21px;
+}
+.ht-cost-quick span:last-child{
+  color:#75e3ff;
+  font-size:19px;
+  line-height:1;
+}
+.ht-cost .ht-cost-quick:active{
+  transform:scale(.95);
+  background:#24516b;
+  box-shadow:0 0 18px #75e3ff38;
+}
+.ht-cost .ht-cost-manual{
+  min-height:44px;
+  border:1px solid #75e3ff40;
+  border-radius:13px;
+  background:#75e3ff08;
+  color:#75e3ff;
+  font-size:14px;
+}
+.ht-cost .ht-cost-total,
+.ht-cost .ht-cost-month{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  padding:5px 2px;
+  background:none;
+  border:none;
+  color:#b3c9df;
+  font-size:14px;
+}
+.ht-cost .ht-cost-total{
+  border-top:1px solid #a2d8ff25;
+  padding-top:15px;
+  border-radius:0;
+}
+.ht-cost-total strong{
+  color:#75e3ff;
+  font-size:21px;
+}
+.ht-cost-month strong{
+  color:#edf7ff;
+  font-size:17px;
+}
+.ht-cost .ht-cost-undo{
+  background:none;
+  border:none;
+  color:#aabed4;
+  font-size:13px;
+  min-height:40px;
+}
+.ht-cost-entry{
+  display:grid;
+  gap:10px;
+}
+.ht-cost-entry input{
+  width:100%;
+  box-sizing:border-box;
+  padding:13px;
+  border-radius:12px;
+  border:1px solid #a2d8ff38;
+  background:#07182c;
+  color:white;
+  font-size:16px;
+}
+.ht-cost-entry button{
+  background:#75e3ff;
+  color:#062037;
+  border:none;
+  border-radius:13px;
+  padding:13px;
+  font-weight:700;
+}
+.ht-cost-list>div{
+  display:grid;
+  grid-template-columns:1fr auto 40px;
+  align-items:center;
+  gap:8px;
+  padding:7px 0;
+  border-bottom:1px solid #ffffff12;
+  font-size:13px;
+}
+.ht-cost-list button{
+  background:none;
+  border:none;
+  color:#ff9eac;
+  font-size:22px;
+  min-height:40px;
+}
+.ht-cost-entry small{
+  color:#ff9eac;
+}

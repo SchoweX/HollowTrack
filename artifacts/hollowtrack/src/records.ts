@@ -1,3 +1,4 @@
+import { formatKosten, kostenSumme } from './costLogic';
 import { parsePlusEntries } from './plusRecords';
 import type {
   Formularwert,
@@ -49,11 +50,37 @@ export function summaryFor(record: Tagesdatensatz, structure: Struktur): string 
   const sportKind = record.ereignisse['sport-trainingsart'];
   if (valueExists(sportLevel)) pieces.push(`${valueExists(sportKind) ? sportKind : 'Training'} · Stufe ${sportLevel}`);
   else if (training === true) pieces.push(`${valueExists(trainingType) ? trainingType : 'Training'}${valueExists(level) && level !== 'keine' ? ` ${level}` : ''}`); if (valueExists(bike)) pieces.push(`${formatNumber(bike)} km Fahrrad`); if (valueExists(meal) && meal !== 'keines') pieces.push(String(meal));
+
+  const kosten = Object.values(record.kostenBuchungen ?? {}).flat();
+  if(kosten.length){
+    pieces.push(formatKosten(kostenSumme(kosten))+' Ausgaben');
+  }
   return pieces.length ? `${pieces.join(', ')}.` : (
     Object.keys(record.messwerte).length||Object.keys(record.ereignisse).length||
     record.notizen||Object.values(record.kategorieNotizen??{}).some(Boolean)
     ?'Tagebucheintrag gespeichert.':'Für diesen Tag sind noch keine Werte eingetragen.');
 }
+
+function mergeKostenBuchungen(
+  existing:Tagesdatensatz,
+  incoming:Tagesdatensatz
+){
+  const a=existing.kostenBuchungen??{};
+  const b=incoming.kostenBuchungen??{};
+  const keys=new Set([...Object.keys(a),...Object.keys(b)]);
+
+  return Object.fromEntries([...keys].map(id=>{
+    const rows=[
+      ...(Object.hasOwn(a,id)?a[id]:[]),
+      ...(Object.hasOwn(b,id)?b[id]:[])
+    ];
+    const unique=new Map(rows.map(row=>[row.id,row]));
+    return [id,[...unique.values()].sort(
+      (x,y)=>x.zeitpunkt.localeCompare(y.zeitpunkt)
+    )];
+  }));
+}
+
 export function mergeRecords(existing: Tagesdatensatz, incoming: Tagesdatensatz): Tagesdatensatz {
   const ereignisse = { ...existing.ereignisse, ...incoming.ereignisse };
   // Preserve independently recorded additional sets when merging two backups.
@@ -66,7 +93,7 @@ export function mergeRecords(existing: Tagesdatensatz, incoming: Tagesdatensatz)
       ereignisse[key] = JSON.stringify([...byId.values()]);
     }
   }
-  return { ...existing, messwerte: { ...existing.messwerte, ...incoming.messwerte }, ereignisse, notizen: [existing.notizen, incoming.notizen].filter(Boolean).join('\n\n'), kategorieNotizen: { ...(existing.kategorieNotizen ?? {}), ...(incoming.kategorieNotizen ?? {}) }, geaendertAm: new Date().toISOString() };
+  return { ...existing, kostenBuchungen: mergeKostenBuchungen(existing,incoming), messwerte: { ...existing.messwerte, ...incoming.messwerte }, ereignisse, notizen: [existing.notizen, incoming.notizen].filter(Boolean).join('\n\n'), kategorieNotizen: { ...(existing.kategorieNotizen ?? {}), ...(incoming.kategorieNotizen ?? {}) }, geaendertAm: new Date().toISOString() };
 }
 
 export function setNumbers(day:Tagesdatensatz,id:string){

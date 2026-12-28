@@ -10,7 +10,7 @@ export type Eingabetyp =
   | 'Uhrzeit'
   | 'Dauer'
   | 'Mehrfachauswahl';
-export type TrackerTyp = 'notiz'
+export type TrackerTyp = 'kosten' | 'notiz'
   | 'standard'
   | 'training'
   | 'erinnerung'
@@ -32,6 +32,7 @@ export type Tracker = Extra & {
   schnellnotiz: boolean;
   position: number;
   trackerTyp?: TrackerTyp;
+  kostenFavoriten?: KostenFavorit[];
   typ: Eingabetyp;
   datentyp: TrackerDatentyp;
   einheit?: string;
@@ -105,6 +106,7 @@ export type Tagesdatensatz = {
   ereignisse: Record<string, Feldwert>;
   notizen: string;
   kategorieNotizen?: Record<string, string>;
+  kostenBuchungen?: Record<string, KostenBuchung[]>;
   erstelltAm: string;
   geaendertAm: string;
 };
@@ -142,3 +144,20 @@ export type ArchiveInfo={
   date:string;areaId:string;area:string;category:string;reason:string;
   group?:string;previous?:boolean;
 };
+
+
+export interface KostenFavorit {
+  id: string;
+  name: string;
+  preisCent: number;
+  icon?: string;
+}
+
+export interface KostenBuchung {
+  id: string;
+  bezeichnung: string;
+  betragCent: number;
+  zeitpunkt: string;
+  favoritId?: string;
+  notiz?: string;
+}

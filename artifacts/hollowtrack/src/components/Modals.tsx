@@ -11,7 +11,7 @@ import type {
 } from "../types";
 
 export function Modal({
-  draft,setDraft,modal,
+  costEditor,draft,setDraft,modal,
   structure,
   name,
   parentId,
@@ -36,6 +36,7 @@ export function Modal({
   onClose,
   onSubmit,
 }: {
+  costEditor:import('react').ReactNode;
   draft:Extra;setDraft:(d:Extra)=>void;modal: Exclude<ModalState, null>;
   structure: Struktur;
   name: string;
@@ -222,7 +223,7 @@ export function Modal({
       setDataType('Notiz');
       setInputType('Mehrzeiliger Text')
     }
-    if(typ==='schnellzaehler'){
+    if(typ==='schnellzaehler'||typ==='kosten'){
       setInputType('Zahl');
       setDataType('Messwert')
     }
@@ -236,6 +237,7 @@ export function Modal({
                     }
                   }}
                 >
+                  <option value="kosten">Kostentracker</option>
                   <option value="notiz">Notiztracker</option><option value="standard">Standard-Tracker</option>
                   <option value="erinnerung">Erinnerungstracker</option>
                   <option value="training">Trainingstracker</option>
@@ -243,7 +245,7 @@ export function Modal({
                 </select>
               </label>
 
-              {trackerTyp==='notiz'||trackerTyp==='schnellzaehler'?null:trackerTyp==='training'?(
+              {trackerTyp==='kosten'||trackerTyp==='notiz'||trackerTyp==='schnellzaehler'?null:trackerTyp==='training'?(
                 <>
                   <p className="field__hint">
                     Für Übungen und andere Trainingswerte. Du kannst Werte
@@ -363,7 +365,8 @@ export function Modal({
         <small>Ganze Zahlen · Maximum größer als Minimum</small>
       </fieldset>
     </div>}
-  {extra&&<ExtraEditor draft={draft} set={setDraft}
+  {extra&&trackerTyp==='kosten'&&costEditor}
+  {extra&&trackerTyp!=='kosten'&&<ExtraEditor draft={draft} set={setDraft}
             notes={trackerTyp==='notiz'} choices={choices}/>}
           <div className="modal__actions">
             <button
@@ -376,7 +379,7 @@ export function Modal({
             <button
               className="button button--primary"
               type="submit"
-              disabled={(extra&&choices&&!draft.optionen?.some(x=>x.trim()))||(!isMove && !name.trim()) || (needsParent && !parentId)}
+              disabled={(extra&&trackerTyp!=='kosten'&&choices&&!draft.optionen?.some(x=>x.trim()))||(!isMove && !name.trim()) || (needsParent && !parentId)}
             >
               <Check size={15} />
               Speichern

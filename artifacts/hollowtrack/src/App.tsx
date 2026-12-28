@@ -1,3 +1,7 @@
+import {
+  CostEditor, kostenEntwurf, kostenSpeichern
+} from './components/CostEditor';
+import type { KostenEntwurf } from './components/CostEditor';
 import {archiveFolder} from './folderArchive';
 import {LevelSettings,plan} from './components/LevelSettings';
 import {Archive} from './components/Archive';
@@ -153,7 +157,9 @@ function Home() {
   const [selectedDate, setSelectedDate] = useState(localDate);
   const [success, setSuccess] = useState('');
   const [settingsView, setSettingsView] = useState<'root' | 'today' | 'sport' | 'ernaehrung' | 'archiv'>('root');
-  const [draft,setDraft]=useState<Extra>({});const [modal, setModal] = useState<ModalState>(null);
+  const [draft,setDraft]=useState<Extra>({});
+  const [costRows,setCostRows]=useState<KostenEntwurf[]>([]);
+  const [modal, setModal] = useState<ModalState>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: ElementTyp; id: string; name: string } | null>(null);
   const {
     backupInfo,
@@ -288,7 +294,7 @@ function Home() {
     setSuccess(message);
     browserAppPlatform.schedule(() => setSuccess(''), 3500);
   };
-  const openCreate = (type: ElementTyp) => {setDraft({}); const category = structure.kategorien.find((item) => item.aktiv); const area = structure.bereiche.find((item) => item.aktiv); setModalName(''); setParentId(type === 'bereich' ? category?.id || '' : type === 'tracker' ? area?.id || '' : ''); setInputType('Text'); setDataType('Messwert'); setErfassungsart('einzelwert'); setTrackerTyp('standard'); setGewichtAktiv(false); setTrainingsgewicht('');
+  const openCreate = (type: ElementTyp) => {setDraft({});setCostRows([]); const category = structure.kategorien.find((item) => item.aktiv); const area = structure.bereiche.find((item) => item.aktiv); setModalName(''); setParentId(type === 'bereich' ? category?.id || '' : type === 'tracker' ? area?.id || '' : ''); setInputType('Text'); setDataType('Messwert'); setErfassungsart('einzelwert'); setTrackerTyp('standard'); setGewichtAktiv(false); setTrainingsgewicht('');
     setSelbsteinschaetzungAktiv(false);
     setSelbsteinschaetzungName('Selbsteinschätzung');
     setModal({ mode: 'create', type }); };
@@ -304,7 +310,8 @@ function Home() {
   const openEditTracker = (item: Tracker) => {
     setDraft({
       scaleMin:item.scaleMin,scaleMax:item.scaleMax,notePlus:item.notePlus,metrics:item.metrics,
-      einheit:item.einheit,optionen:item.optionen}); setModalName(item.name); setParentId(structure.bereiche.find((area) => area.trackerIds.includes(item.id))?.id || ''); setInputType(item.typ); setDataType(item.datentyp); setErfassungsart(item.erfassungsart ?? 'einzelwert'); setTrackerTyp(item.trackerTyp ?? (item.erfassungsart === 'saetze' ? 'training' : 'standard')); setGewichtAktiv(
+      einheit:item.einheit,optionen:item.optionen});
+    setCostRows(kostenEntwurf(item.kostenFavoriten)); setModalName(item.name); setParentId(structure.bereiche.find((area) => area.trackerIds.includes(item.id))?.id || ''); setInputType(item.typ); setDataType(item.datentyp); setErfassungsart(item.erfassungsart ?? 'einzelwert'); setTrackerTyp(item.trackerTyp ?? (item.erfassungsart === 'saetze' ? 'training' : 'standard')); setGewichtAktiv(
     item.trainingsgewichtAktiv ??
       item.trainingsgewicht !== undefined,
   );
@@ -365,8 +372,18 @@ function Home() {
   const { moveCategory } = createCategoryActions(setStructure);
 
   const submitModal = () => {
+    const costFavorites=kostenSpeichern(costRows);
+    if(modal?.type==='tracker' && trackerTyp==='kosten' &&
+       costFavorites===null){
+      window.alert('Bitte alle Favoriten mit Name und gültigem Preis ausfüllen.');
+      return;
+    }
     const details={...draft,
-      einheit:trackerTyp==='notiz'?undefined:draft.einheit?.trim(),
+      ...(trackerTyp==='kosten'
+        ?{kostenFavoriten:costFavorites??[]}
+        :{}),
+      einheit:trackerTyp==='kosten'?'€':
+        trackerTyp==='notiz'?undefined:draft.einheit?.trim(),
       optionen:Array.from(new Set(draft.optionen?.map(o=>o.trim()).filter(Boolean)??[])),
       trainingsgewichtAktiv:trackerTyp==='training'&&gewichtAktiv
     };
@@ -774,7 +791,7 @@ const confirmDelete = () => {
     (category) =>
       purpose(category)===page,
   ),
-}} date={selectedDate} days={days} onField={saveField} success={success} /></section>;
+}} date={selectedDate} days={days} onField={saveField} updateDay={updateDay} success={success} /></section>;
   const settings = <><SectionHeader eyebrow="Verwaltung" title="Einstellungen" description="Verwalte Kategorien, Bereiche und Tracker. Sichere deine lokalen Daten." icon={Settings} /><div className="settings-intro"><CircleHelp size={16} /><span>Tracker werden direkt ihren Bereichen zugeordnet. Diätmodus und externe Anbindungen sind für spätere Funktionen vorbereitet.</span></div><div className="verwaltung-aktionen"><button className="button button--primary" type="button" onClick={() => openCreate('kategorie')}><Plus size={15} />Neue Kategorie</button><button className="button" type="button" onClick={() => openCreate('bereich')}><Plus size={15} />Neuer Bereich</button><button className="button" type="button" onClick={() => openCreate('tracker')}><Plus size={15} />Neuer Tracker</button></div><div className="verwaltungsliste">{[...flattenedItems, ...trackerItems].map((item) => <AdminItem
   item={item}
   structure={structure}
@@ -791,7 +808,7 @@ const confirmDelete = () => {
   cycleCategoryIcon={cycleCategoryIcon}
   moveCategory={moveCategory}
   openMoveArea={openMoveArea}
-/>)}</div><section className="backup-panel"><div className="backup-panel__heading"><div><p className="module__eyebrow">Datensicherung</p><h3 className="backup-panel__title">Lokale Daten verwalten · 1.3.0</h3></div><FileJson size={22} /></div><p className="backup-warning">Die Daten werden nur auf diesem Gerät und in diesem Browser gespeichert. Regelmäßige JSON-Exporte werden empfohlen.</p><div className="backup-stats"><span><strong>{days.length}</strong> gespeicherte Tage</span><span>Letzte Sicherung: <strong>{formatDateTime(backupInfo.letzteSicherung)}</strong></span><span>Letzter Import: <strong>{formatDateTime(backupInfo.letzterImport)}</strong></span></div><div className="backup-actions"><button className="button button--primary" type="button" onClick={exportData}><Download size={15} />Daten als JSON exportieren</button><JsonFilePicker onFile={(file) => void prepareImport(file)} /></div>{notice&&<p role="status" style={{overflowWrap:'anywhere'}}>{notice}</p>}{importMessage ? <p className="save-success" role="status"><Check size={14} />{importMessage}</p> : null}{importPreview ? <div className="import-preview"><h3>Importvorschau</h3>
+/>)}</div><section className="backup-panel"><div className="backup-panel__heading"><div><p className="module__eyebrow">Datensicherung</p><h3 className="backup-panel__title">Lokale Daten verwalten · 1.3.5</h3></div><FileJson size={22} /></div><p className="backup-warning">Die Daten werden nur auf diesem Gerät und in diesem Browser gespeichert. Regelmäßige JSON-Exporte werden empfohlen.</p><div className="backup-stats"><span><strong>{days.length}</strong> gespeicherte Tage</span><span>Letzte Sicherung: <strong>{formatDateTime(backupInfo.letzteSicherung)}</strong></span><span>Letzter Import: <strong>{formatDateTime(backupInfo.letzterImport)}</strong></span></div><div className="backup-actions"><button className="button button--primary" type="button" onClick={exportData}><Download size={15} />Daten als JSON exportieren</button><JsonFilePicker onFile={(file) => void prepareImport(file)} /></div>{notice&&<p role="status" style={{overflowWrap:'anywhere'}}>{notice}</p>}{importMessage ? <p className="save-success" role="status"><Check size={14} />{importMessage}</p> : null}{importPreview ? <div className="import-preview"><h3>Importvorschau</h3>
 <p>{freshImport?'Die Struktur der Sicherung wird übernommen.':
 'Lokale Tracker, Zuordnungen und Archivstatus bleiben erhalten. Fehlende Tracker, Messfelder und Auswahloptionen werden ergänzt.'}</p>
 <p>Tage außerhalb der Datei bleiben unverändert. Bei Überschneidungen ist „Behalten“ vorausgewählt.</p><p>{importPreview.neueTage.length} neue Datensätze · {importPreview.konfliktTage.length} bereits vorhanden</p>{importPreview.konfliktTage.map((date) => <label className="import-conflict" key={date}><span>{formatDate(date)}</span><select value={importDecisions[date]} onChange={(event) => setImportDecisions((current) => ({ ...current, [date]: event.target.value as ImportKonflikt }))}><option value="behalten">Vorhandenen Eintrag behalten</option><option value="uebernehmen">Importierten Eintrag übernehmen</option><option value="zusammenfuehren">Datensätze zusammenführen</option></select></label>)}<div className="modal__actions"><button className="button button--quiet" type="button" onClick={() => setImportPreview(null)}>Import abbrechen</button><button className="button button--primary" type="button" onClick={executeImport}><Check size={14} />Import durchführen</button></div></div> : null}</section></>;
@@ -1161,7 +1178,7 @@ const confirmDelete = () => {
     setModal({ mode: 'create', type: 'bereich' });
   }}
   onCreateTracker={(area) => {
-    setDraft({});setTrackerTyp('standard');
+    setDraft({});setCostRows([]);setTrackerTyp('standard');
     setGewichtAktiv(false);setTrainingsgewicht('');
     setModalName('');
     setParentId(area.id);
@@ -1170,7 +1187,9 @@ const confirmDelete = () => {
     setErfassungsart('einzelwert');
     setModal({ mode: 'create', type: 'tracker' });
   }}
-/>}</div></>}</section> : null}</main><footer className="app-footer"><p>HollowTrack · persönlich, lokal, übersichtlich</p></footer>{modal ? <Modal draft={draft} setDraft={setDraft} modal={modal} structure={structure} name={modalName} parentId={parentId} inputType={inputType} dataType={dataType} trackerTyp={trackerTyp} erfassungsart={erfassungsart} gewichtAktiv={gewichtAktiv} trainingsgewicht={trainingsgewicht} selbsteinschaetzungAktiv={selbsteinschaetzungAktiv} selbsteinschaetzungName={selbsteinschaetzungName} setName={setModalName} setParentId={setParentId} setInputType={setInputType} setDataType={setDataType} setTrackerTyp={setTrackerTyp} setErfassungsart={setErfassungsart} setGewichtAktiv={setGewichtAktiv} setTrainingsgewicht={setTrainingsgewicht} setSelbsteinschaetzungAktiv={setSelbsteinschaetzungAktiv} setSelbsteinschaetzungName={setSelbsteinschaetzungName} onClose={() => setModal(null)} onSubmit={submitModal} /> : null}{deleteTarget ? <DeleteModal name={deleteTarget.name} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} /> : null}{detailRecord ? <DayDetail record={detailRecord} structure={structure} onClose={() => setDetailRecord(null)} onEdit={(section) => {
+/>}</div></>}</section> : null}</main><footer className="app-footer"><p>HollowTrack · persönlich, lokal, übersichtlich</p></footer>{modal ? <Modal
+    costEditor={<CostEditor rows={costRows} onChange={setCostRows}/>}
+    draft={draft} setDraft={setDraft} modal={modal} structure={structure} name={modalName} parentId={parentId} inputType={inputType} dataType={dataType} trackerTyp={trackerTyp} erfassungsart={erfassungsart} gewichtAktiv={gewichtAktiv} trainingsgewicht={trainingsgewicht} selbsteinschaetzungAktiv={selbsteinschaetzungAktiv} selbsteinschaetzungName={selbsteinschaetzungName} setName={setModalName} setParentId={setParentId} setInputType={setInputType} setDataType={setDataType} setTrackerTyp={setTrackerTyp} setErfassungsart={setErfassungsart} setGewichtAktiv={setGewichtAktiv} setTrainingsgewicht={setTrainingsgewicht} setSelbsteinschaetzungAktiv={setSelbsteinschaetzungAktiv} setSelbsteinschaetzungName={setSelbsteinschaetzungName} onClose={() => setModal(null)} onSubmit={submitModal} /> : null}{deleteTarget ? <DeleteModal name={deleteTarget.name} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} /> : null}{detailRecord ? <DayDetail record={detailRecord} structure={structure} onClose={() => setDetailRecord(null)} onEdit={(section) => {
           selectHistoryDay(detailRecord);
           go(section);
         }} onDelete={() => deleteHistoryDay(detailRecord)} /> : null}</div>;
