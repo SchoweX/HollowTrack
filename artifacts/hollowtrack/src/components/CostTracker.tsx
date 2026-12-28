@@ -1,3 +1,4 @@
+import {Mark} from './Palette'
 import {useState} from 'react';
 import type {
   Tracker,Tagesdatensatz,KostenBuchung,KostenFavorit
@@ -15,6 +16,7 @@ type Props={
 };
 
 export function CostTracker({t,days,date,save}:Props){
+  const [all,setAll]=useState(false);
   const [open,setOpen]=useState(false);
   const [manual,setManual]=useState(false);
   const [name,setName]=useState('');
@@ -58,10 +60,11 @@ export function CostTracker({t,days,date,save}:Props){
 
   return (
     <section className="ht-cost">
-      <div className="ht-cost-title">{t.name}</div>
+      <div className="ht-cost-title">{t.icon!=='Activity'&&<Mark item={t}/>} {t.name}</div>
+      {t.info&&<small className="ht-info">{t.info}</small>}
 
       <div className="ht-cost-grid">
-        {favorites.map(f=>(
+        {(all?favorites:favorites.slice(0,6)).map(f=>(
           <button type="button" key={f.id}
             className="ht-cost-quick"
             onClick={()=>add(f)}>
@@ -72,6 +75,7 @@ export function CostTracker({t,days,date,save}:Props){
         ))}
       </div>
 
+      {favorites.length>6&&<button type="button" className="ht-cost-undo" aria-expanded={all} onClick={()=>setAll(!all)}>{all?'Weniger anzeigen':'Alle '+favorites.length+' anzeigen'}</button>}
       <button type="button"
         className="ht-cost-manual"
         onClick={()=>setManual(!manual)}>
@@ -129,4 +133,16 @@ export function CostTracker({t,days,date,save}:Props){
         </button>}
     </section>
   );
+}
+
+export function BoundCost({t,days,date,updateDay}:Omit<Props,'save'>&{
+ updateDay:(apply:(next:Tagesdatensatz)=>void)=>void
+}){
+ return <CostTracker key={t.id+date} t={t} days={days} date={date}
+ save={update=>updateDay(next=>{
+   next.kostenBuchungen??={}
+   const result=update(next.kostenBuchungen[t.id]??[])
+   if(result.length)next.kostenBuchungen[t.id]=result
+   else delete next.kostenBuchungen[t.id]
+ })}/>
 }

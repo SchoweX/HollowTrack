@@ -11,7 +11,7 @@ import {
   Archive,
   Zap,
 } from 'lucide-react';
-import { categoryIcon } from '../categoryIcons';
+import {Mark} from './Palette';
 import type { Bereich, Kategorie, Struktur, Tracker } from '../types';
 
 export type TodaySettingsTreeProps = {
@@ -124,7 +124,7 @@ export function TodaySettingsTree({
   return (
     <div>
       {categories.map((category, categoryIndex) => {
-        const CategoryIcon = categoryIcon(category.icon);
+
         const categoryMenuOpen = openCategoryId === category.id;
 
         const areas = byPosition(
@@ -136,7 +136,7 @@ export function TodaySettingsTree({
         return (
           <div key={category.id}>
             <div style={rowStyle(0)}>
-              <CategoryIcon size={16} />
+              <Mark item={category}/>
               <span>{category.name}</span>
 
               <button
@@ -237,7 +237,7 @@ export function TodaySettingsTree({
               return (
                 <div key={area.id}>
                   <div style={rowStyle(16)}>
-                    <FolderOpen size={15} />
+                    <Mark item={area}/>
                     <span>{area.name}</span>
 
                     <button
@@ -335,7 +335,7 @@ export function TodaySettingsTree({
                   {trackers.map((tracker) => (
                     <div key={tracker.id}>
                       <div style={rowStyle(32)}>
-                        <Zap size={14} />
+                        <Mark item={tracker}/>
                         <span>{tracker.name}</span>
 
                         <button

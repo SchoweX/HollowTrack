@@ -1,3 +1,7 @@
+import type {Meta} from './components/Palette'
+import {validPlan,readSession} from './routines'
+import {Insights} from './components/Insights'
+import './features.css'
 import {
   CostEditor, kostenEntwurf, kostenSpeichern
 } from './components/CostEditor';
@@ -36,7 +40,7 @@ import { createBackup, serializeBackup, parseBackup, prepareBackupImport } from 
 import { normalizeStructure, mergeStructure, makeTracker } from './structureService';
 import {
   toggleStructureStatus,
-  cycleStructureCategoryIcon,
+
   deleteStructureElement,
 } from './structureMutations';
 import { browserDialogs } from './platform';
@@ -155,6 +159,19 @@ function Home() {
   const [days, setDays] = useState<Tagesdatensatz[]>(loadDays);
   
   const [selectedDate, setSelectedDate] = useState(localDate);
+  useEffect(()=>{
+    let today=localDate();
+    const refresh=()=>{
+      const next=localDate();
+      if(today===next)return;
+      const previous=today;
+      today=next;
+      setSelectedDate(current=>current===previous?next:current);
+    };
+    const timer=window.setInterval(refresh,30000);
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh)};
+  },[]);
   const [success, setSuccess] = useState('');
   const [settingsView, setSettingsView] = useState<'root' | 'today' | 'sport' | 'ernaehrung' | 'archiv'>('root');
   const [draft,setDraft]=useState<Extra>({});
@@ -367,22 +384,30 @@ function Home() {
     }
   };
 
-  const cycleCategoryIcon = (id: string) =>
-    setStructure((current) => cycleStructureCategoryIcon(current, id));
+  const [showPalette,setPalette]=useState(false)
+ const cycleCategoryIcon=(id:string)=>{
+ const c=structure.kategorien.find(x=>x.id===id)
+ if(c){setPalette(true);openEditStructureItem({...c,type:'kategorie'})}
+ }
   const { moveCategory } = createCategoryActions(setStructure);
 
-  const submitModal = () => {
+  const submitModal = (meta:Meta) => {
+    const special=trackerTyp==="routine"||dataType==="Häkchen";
+    if(modal?.type==='tracker'&&trackerTyp==='routine'&&meta.routine){
+      const tasks=meta.routine.tasks.map(t=>({...t,name:t.name.trim()}))
+      meta={...meta,routine:{...meta.routine,tasks}}
+    }
     const costFavorites=kostenSpeichern(costRows);
     if(modal?.type==='tracker' && trackerTyp==='kosten' &&
        costFavorites===null){
       window.alert('Bitte alle Favoriten mit Name und gültigem Preis ausfüllen.');
       return;
     }
-    const details={...draft,
+    const details={...draft,...meta,
       ...(trackerTyp==='kosten'
         ?{kostenFavoriten:costFavorites??[]}
         :{}),
-      einheit:trackerTyp==='kosten'?'€':
+      einheit:trackerTyp==='routine'?'%':special?undefined:trackerTyp==='kosten'?'€':
         trackerTyp==='notiz'?undefined:draft.einheit?.trim(),
       optionen:Array.from(new Set(draft.optionen?.map(o=>o.trim()).filter(Boolean)??[])),
       trainingsgewichtAktiv:trackerTyp==='training'&&gewichtAktiv
@@ -403,13 +428,13 @@ function Home() {
         const target = modal.type === 'kategorie' ? next.kategorien.find((item) => item.id === modal.id) : next.bereiche.find((item) => item.id === modal.id);
         if(target){
  if('bereichIds' in target)target.zweck=purpose(target);
- target.name=value;
+ Object.assign(target,meta);target.name=value;
 }
       } else if (modal.mode === 'edit') {
         if (modal.type === 'kategorie') {
           const category = next.kategorien.find((item) => item.id === modal.id);
           if (category) {
-            category.zweck=purpose(category);category.name=value;
+            Object.assign(category,meta);category.zweck=purpose(category);category.name=value;
             category.selbsteinschaetzungAktiv =
               selbsteinschaetzungAktiv;
             category.selbsteinschaetzungName =
@@ -421,7 +446,7 @@ function Home() {
         if (modal.type === 'bereich') {
           const area = next.bereiche.find((item) => item.id === modal.id);
           if (area) {
-            area.name = value;
+            Object.assign(area,meta);area.name = value;
 
             const oldCategory = next.kategorien.find((category) =>
               category.bereichIds.includes(area.id),
@@ -457,12 +482,12 @@ if(area&&!area.trackerIds.includes(target.id)){
 } } }
       } else if (modal.type === 'kategorie') next.kategorien.push({ id: newId('kategorie'),
  zweck:settingsView==='today'?'heute':settingsView==='root'||settingsView==='archiv'?undefined:settingsView,
- name: value, icon: 'FolderOpen', aktiv: true, position: next.kategorien.length + 1, bereichIds: [],
+ name: value, ...meta, aktiv: true, position: next.kategorien.length + 1, bereichIds: [],
         selbsteinschaetzungAktiv,
         selbsteinschaetzungName:
           selbsteinschaetzungName.trim() || 'Selbsteinschätzung'
       });
-      else if (modal.type === 'bereich') { const category = next.kategorien.find((item) => item.id === parentId); if (category) { const id = newId('bereich'); category.bereichIds.push(id); next.bereiche.push({ id, name: value, aktiv: true, position: category.bereichIds.length, trackerIds: [] }); } }
+      else if (modal.type === 'bereich') { const category = next.kategorien.find((item) => item.id === parentId); if (category) { const id = newId('bereich'); category.bereichIds.push(id); next.bereiche.push({ id, name: value, ...meta, aktiv: true, position: category.bereichIds.length, trackerIds: [] }); } }
       else { const area = next.bereiche.find((item) => item.id === parentId); const item = makeTracker(
             newId('tracker'),
             value,
@@ -478,7 +503,7 @@ if(area&&!area.trackerIds.includes(target.id)){
               next.tracker.push(item); if (area && !area.trackerIds.includes(item.id)) area.trackerIds.push(item.id); }
       return next;
     });
-    setModal(null);
+    setPalette(false);setModal(null);
   };
   const toggleStatus = (type: ElementTyp, id: string) =>
     setStructure((current) => toggleStructureStatus(current, type, id));
@@ -658,7 +683,11 @@ const confirmDelete = () => {
          restored.kategorien.some(c=>!Array.isArray(c.bereichIds)))
         throw Error();
 
-      for(const t of restored.tracker){
+      for(const el of [...restored.kategorien,...restored.bereiche,...restored.tracker]){
+ for(const field of [el.icon,el.info,el.iconColor])if(field!=null&&typeof field!=='string')throw Error()
+ }
+ for(const t of restored.tracker){
+ if(t.trackerTyp==='routine'&&(!t.routine||!validPlan(t.routine)))throw Error()
         if(t.metrics!=null&&!names(t.metrics))throw Error();
 
         if(t.optionen!=null&&(!Array.isArray(t.optionen)||
@@ -676,7 +705,8 @@ const confirmDelete = () => {
         if(!validDate(d.datum)||seen.has(d.datum)||
            !obj(d.messwerte)||!obj(d.ereignisse))throw Error();
 
-        seen.add(d.datum);
+        for(const [k,v] of Object.entries(d.messwerte))if(k.endsWith('::routine')&&!readSession(v))throw Error()
+ seen.add(d.datum);
         d.notizen??='';
 
         if(typeof d.notizen!=='string'||(d.kategorieNotizen!=null&&
@@ -818,7 +848,7 @@ const confirmDelete = () => {
     <HollowScene page={page} />
     <header className="hero">
       <a href="#/" className="brand" onClick={e=>{e.preventDefault();setSelectedDate(localDate());go('heute')}}>
-        <img src="/icon-192.png" alt=""/> Hollow<span>Track</span>
+        <img src={import.meta.env.BASE_URL+'icon-192.png'} alt=""/> Hollow<span>Track</span>
       </a>
       <h1>{page==='heute' && selectedDate!==localDate() ? 'Tagesansicht' : title}</h1>
       {dated && <label className="night-date">{day.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}
@@ -847,6 +877,7 @@ const confirmDelete = () => {
               icon={BarChart3}
             />
 
+            <Insights structure={structure} days={days}/>
             <StatisticsView
               structure={structure}
               days={days}
@@ -860,7 +891,7 @@ const confirmDelete = () => {
       description="Trainingsart, Trainingsstufe und deine Übungs-Tracker erfassen."
       icon={Dumbbell}
     />
-    <SportView save={saveField} key={selectedDate} days={days}
+    <SportView updateDay={updateDay} save={saveField} key={selectedDate} days={days}
   structure={structure}
   date={selectedDate}
   initialValues={(() => {
@@ -1173,6 +1204,7 @@ const confirmDelete = () => {
   onDeleteTracker={archiveTracker}
   onCreateCategory={() => openCreate('kategorie')}
   onCreateArea={(category) => {
+    setDraft({});setCostRows([]);setTrackerTyp('standard');
     setModalName('');
     setParentId(category.id);
     setModal({ mode: 'create', type: 'bereich' });
@@ -1187,9 +1219,9 @@ const confirmDelete = () => {
     setErfassungsart('einzelwert');
     setModal({ mode: 'create', type: 'tracker' });
   }}
-/>}</div></>}</section> : null}</main><footer className="app-footer"><p>HollowTrack · persönlich, lokal, übersichtlich</p></footer>{modal ? <Modal
+/>}</div></>}</section> : null}</main><footer className="app-footer"><p>HollowTrack · persönlich, lokal, übersichtlich</p></footer>{modal ? <Modal showPalette={showPalette}
     costEditor={<CostEditor rows={costRows} onChange={setCostRows}/>}
-    draft={draft} setDraft={setDraft} modal={modal} structure={structure} name={modalName} parentId={parentId} inputType={inputType} dataType={dataType} trackerTyp={trackerTyp} erfassungsart={erfassungsart} gewichtAktiv={gewichtAktiv} trainingsgewicht={trainingsgewicht} selbsteinschaetzungAktiv={selbsteinschaetzungAktiv} selbsteinschaetzungName={selbsteinschaetzungName} setName={setModalName} setParentId={setParentId} setInputType={setInputType} setDataType={setDataType} setTrackerTyp={setTrackerTyp} setErfassungsart={setErfassungsart} setGewichtAktiv={setGewichtAktiv} setTrainingsgewicht={setTrainingsgewicht} setSelbsteinschaetzungAktiv={setSelbsteinschaetzungAktiv} setSelbsteinschaetzungName={setSelbsteinschaetzungName} onClose={() => setModal(null)} onSubmit={submitModal} /> : null}{deleteTarget ? <DeleteModal name={deleteTarget.name} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} /> : null}{detailRecord ? <DayDetail record={detailRecord} structure={structure} onClose={() => setDetailRecord(null)} onEdit={(section) => {
+    draft={draft} setDraft={setDraft} modal={modal} structure={structure} name={modalName} parentId={parentId} inputType={inputType} dataType={dataType} trackerTyp={trackerTyp} erfassungsart={erfassungsart} gewichtAktiv={gewichtAktiv} trainingsgewicht={trainingsgewicht} selbsteinschaetzungAktiv={selbsteinschaetzungAktiv} selbsteinschaetzungName={selbsteinschaetzungName} setName={setModalName} setParentId={setParentId} setInputType={setInputType} setDataType={setDataType} setTrackerTyp={setTrackerTyp} setErfassungsart={setErfassungsart} setGewichtAktiv={setGewichtAktiv} setTrainingsgewicht={setTrainingsgewicht} setSelbsteinschaetzungAktiv={setSelbsteinschaetzungAktiv} setSelbsteinschaetzungName={setSelbsteinschaetzungName} onClose={() => {setPalette(false);setModal(null)}} onSubmit={submitModal} /> : null}{deleteTarget ? <DeleteModal name={deleteTarget.name} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} /> : null}{detailRecord ? <DayDetail record={detailRecord} structure={structure} onClose={() => setDetailRecord(null)} onEdit={(section) => {
           selectHistoryDay(detailRecord);
           go(section);
         }} onDelete={() => deleteHistoryDay(detailRecord)} /> : null}</div>;

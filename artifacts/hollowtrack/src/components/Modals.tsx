@@ -1,3 +1,7 @@
+import {useState} from 'react'
+import {RoutineEditor} from './Routine'
+import {Palette,type Meta} from './Palette'
+import {template,validPlan} from '../routines'
 import {ExtraEditor} from './TrackerFields';
 import type {Extra} from '../types';
 import { Check, Trash2, X } from "lucide-react";
@@ -11,7 +15,7 @@ import type {
 } from "../types";
 
 export function Modal({
-  costEditor,draft,setDraft,modal,
+  showPalette,costEditor,draft,setDraft,modal,
   structure,
   name,
   parentId,
@@ -36,7 +40,7 @@ export function Modal({
   onClose,
   onSubmit,
 }: {
-  costEditor:import('react').ReactNode;
+  showPalette:boolean; costEditor:import('react').ReactNode;
   draft:Extra;setDraft:(d:Extra)=>void;modal: Exclude<ModalState, null>;
   structure: Struktur;
   name: string;
@@ -60,9 +64,13 @@ export function Modal({
   setSelbsteinschaetzungAktiv: (value: boolean) => void;
   setSelbsteinschaetzungName: (value: string) => void;
   onClose: () => void;
-  onSubmit: () => void;
+  onSubmit: (meta:Meta) => void;
 }) {
-  const isTracker = modal.type === "tracker";
+  const item=modal.mode==='create'?undefined:
+ (modal.type==='tracker'?structure.tracker:modal.type==='bereich'?structure.bereiche:structure.kategorien).find(x=>x.id===modal.id)
+ const [meta,setMeta]=useState<Meta>({icon:item?.icon||(modal.type==='tracker'?'Activity':'FolderOpen'),info:item?.info??'',iconColor:item?.iconColor??''})
+ const [plan,setPlan]=useState(()=>item&&'routine' in item&&item.routine?item.routine:template())
+ const isTracker = modal.type === "tracker" && (modal.mode==="create"||modal.mode==="edit");
   const isRename = modal.mode === "rename";
   const extra=isTracker&&!isRename;
   const choices=['Auswahlliste','Mehrfachauswahl'].includes(inputType);
@@ -134,7 +142,10 @@ export function Modal({
           className="modal__form"
           onSubmit={(event) => {
             event.preventDefault();
-            onSubmit();
+            if(isTracker&&trackerTyp==='routine'){
+ if(!validPlan(plan)){window.alert('Bitte mindestens einen Wochentag und eine Aufgabe mit Namen festlegen.');return}
+ onSubmit({...meta,info:meta.info.trim(),routine:plan})
+ }else onSubmit({...meta,info:meta.info.trim()});
           }}
         >
           {!isMove ? (
@@ -148,6 +159,7 @@ export function Modal({
               />
             </label>
           ) : null}
+          {!isMove&&<Palette value={meta} set={setMeta} expanded={showPalette}/> }
           {modal.type === "kategorie" &&
           !isRename &&
           !isMove ? (
@@ -223,7 +235,7 @@ export function Modal({
       setDataType('Notiz');
       setInputType('Mehrzeiliger Text')
     }
-    if(typ==='schnellzaehler'||typ==='kosten'){
+    if(typ==='routine'||typ==='schnellzaehler'||typ==='kosten'){
       setInputType('Zahl');
       setDataType('Messwert')
     }
@@ -237,7 +249,7 @@ export function Modal({
                     }
                   }}
                 >
-                  <option value="kosten">Kostentracker</option>
+                  <option value="routine">Routine</option><option value="kosten">Kostentracker</option>
                   <option value="notiz">Notiztracker</option><option value="standard">Standard-Tracker</option>
                   <option value="erinnerung">Erinnerungstracker</option>
                   <option value="training">Trainingstracker</option>
@@ -245,7 +257,7 @@ export function Modal({
                 </select>
               </label>
 
-              {trackerTyp==='kosten'||trackerTyp==='notiz'||trackerTyp==='schnellzaehler'?null:trackerTyp==='training'?(
+              {trackerTyp==='routine'?<RoutineEditor plan={plan} set={setPlan}/>:trackerTyp==='kosten'||trackerTyp==='notiz'||trackerTyp==='schnellzaehler'?null:trackerTyp==='training'?(
                 <>
                   <p className="field__hint">
                     Für Übungen und andere Trainingswerte. Du kannst Werte
@@ -277,10 +289,15 @@ export function Modal({
                     <select
                       value={dataType}
                       onChange={(event) =>
-                        setDataType(event.target.value as TrackerDatentyp)
+                        {
+ const type=event.target.value as TrackerDatentyp
+ setDataType(type)
+ if(type==='Häkchen')setInputType('Ja/Nein')
+ else if(dataType==='Häkchen')setInputType('Text')
+ }
                       }
                     >
-                      <option>Messwert</option>
+                      <option>Messwert</option><option>Häkchen</option>
                       <option>Ereignis</option>
                       <option>Notiz</option>
                     </select>
@@ -289,7 +306,7 @@ export function Modal({
                   <label className="field">
                     <span className="field__label">Eingabetyp</span>
                     <select
-                      value={inputType}
+                      disabled={dataType==='Häkchen'} value={inputType}
                       onChange={(event) =>
                         setInputType(event.target.value as Eingabetyp)
                       }
@@ -308,7 +325,7 @@ export function Modal({
                         "Mehrfachauswahl",
                       ].map((option) => (
                         <option key={option} value={option}>
-  {option==='Bewertung 0 bis 10'?'Bewertung':option}
+  {option==='Ja/Nein'&&dataType==='Häkchen'?'Kontrollkästchen':option==='Bewertung 0 bis 10'?'Bewertung':option}
 </option>
                       ))}
                     </select>
@@ -366,8 +383,8 @@ export function Modal({
       </fieldset>
     </div>}
   {extra&&trackerTyp==='kosten'&&costEditor}
-  {extra&&trackerTyp!=='kosten'&&<ExtraEditor draft={draft} set={setDraft}
-            notes={trackerTyp==='notiz'} choices={choices}/>}
+  {extra&&trackerTyp!=='routine'&&trackerTyp!=='kosten'&&<ExtraEditor draft={draft} set={setDraft}
+            hideUnit={dataType==='Häkchen'} notes={trackerTyp==='notiz'} choices={choices}/>}
           <div className="modal__actions">
             <button
               className="button button--quiet"
@@ -379,7 +396,7 @@ export function Modal({
             <button
               className="button button--primary"
               type="submit"
-              disabled={(extra&&trackerTyp!=='kosten'&&choices&&!draft.optionen?.some(x=>x.trim()))||(!isMove && !name.trim()) || (needsParent && !parentId)}
+              disabled={(extra&&trackerTyp!=='routine'&&trackerTyp!=='kosten'&&choices&&!draft.optionen?.some(x=>x.trim()))||(!isMove && !name.trim()) || (needsParent && !parentId)}
             >
               <Check size={15} />
               Speichern

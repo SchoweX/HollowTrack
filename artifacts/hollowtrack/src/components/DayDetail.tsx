@@ -93,7 +93,8 @@ export function DayDetail({
             ['Satz + '+(i+1),row.name,row.kg&&row.kg+' kg',row.reps&&row.reps+' Wdh.']
               .filter(Boolean).join(' · '));
 
-          const lines=[main,...extras(tracker,record),...plus].filter(Boolean);
+          const bookings=record.kostenBuchungen?.[tracker.id]??[]
+          const lines=[...bookings.map(b=>b.bezeichnung+' · '+(b.betragCent/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'})), main,...extras(tracker,record),...plus].filter(Boolean);
 
           return {tracker,value:lines.join('\n')};
         }).filter(e=>e.value.length>0);

@@ -1,3 +1,5 @@
+import {Routine} from './Routine'
+import {Mark} from './Palette'
 import {Rating} from './Rating';
 import {Dumbbell} from 'lucide-react';
 import {Plus} from './TrainingTools';
@@ -8,8 +10,8 @@ import {InputField} from './InputField';
 import type {Extra,Metric} from '../types';
 import {newId} from '../utils';
 
-export function ExtraEditor({draft,set,notes,choices}:{
-  draft:Extra;set:(v:Extra)=>void;notes:boolean;choices:boolean
+export function ExtraEditor({draft,set,notes,choices,hideUnit}:{
+  draft:Extra;set:(v:Extra)=>void;notes:boolean;choices:boolean;hideUnit?:boolean
 }){
   const fields=draft.metrics??[];
   function update(id:string,p:Partial<Metric>){
@@ -69,7 +71,7 @@ export function ExtraEditor({draft,set,notes,choices}:{
     </>:choices?<label>Antworten · eine pro Zeile
       <textarea required rows={4} value={draft.optionen?.join('\n')??''}
         onChange={e=>set({...draft,optionen:e.target.value.split('\n')})}/>
-    </label>:<label>Einheit (optional)
+    </label>:hideUnit?null:<label>Einheit (optional)
       <input value={draft.einheit??''} onChange={e=>set({...draft,einheit:e.target.value})}/>
     </label>}
     <label className="ht-tick">
@@ -131,6 +133,12 @@ export function TrackerFields({t,days,date,save,training}:{training?:Training;
   };
 
   return <div className="ht-fields">
+    {t.icon&&t.icon!=='Activity'&&<Mark item={t}/>}
+    {t.info&&<small className="ht-info">{t.info}</small>}
+    {t.trackerTyp==='routine'?<Routine t={t} d={d} date={date} save={save}/>:t.datentyp==='Häkchen'?<div className="ht-tick-row">
+ <label className="ht-check"><input type="checkbox" checked={value===true} onChange={e=>save(t.id,e.target.checked)}/><span>{t.name}</span></label>
+ {value!==true&&<button type="button" onClick={()=>save(t.id,value===false?undefined:false)}>{value===false?'Nein · zurücksetzen':'Nein erfassen'}</button>}
+ </div>:<>
     {t.trackerTyp==='notiz'&&<>
       <strong>{t.name}</strong>
       {t.metrics?.filter(m=>!m.hidden).map(m=>
@@ -159,6 +167,7 @@ export function TrackerFields({t,days,date,save,training}:{training?:Training;
         </button>)}
       </div>}
 
+    </>}
     </>}
     {t.notePlus&&<label>Notiz+
       {t.notePlus==='lang'?<textarea rows={3} {...note}/>:<input {...note}/>}

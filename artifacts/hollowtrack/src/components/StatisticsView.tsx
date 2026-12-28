@@ -305,7 +305,8 @@ export function StatisticsView({
         } else {
           selectedTrackers.forEach((tracker) => {
             
-  const raw=recordValue(record,tracker);
+  const payments=record.kostenBuchungen?.[tracker.id];
+  const raw=tracker.trackerTyp==='kosten'&&payments?.length?payments.reduce((sum,b)=>sum+b.betragCent,0)/100:recordValue(record,tracker);
   const value=typeof raw==='boolean'?Number(raw):raw;
 
             if (

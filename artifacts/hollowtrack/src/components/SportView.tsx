@@ -1,3 +1,5 @@
+import {BoundCost} from './CostTracker'
+import {sessionFor,weekday} from '../routines'
 import {plan} from './LevelSettings';
 import {TrackerFields,type Write} from './TrackerFields';
 import {purpose} from '../trackerLogic';
@@ -93,7 +95,7 @@ const TRAININGSARTEN = [
   },
  ] as const;
 
-type SportViewProps = {save:Write;
+type SportViewProps = {save:Write; updateDay:(apply:(next:Tagesdatensatz)=>void)=>void;
   structure: Struktur;
   date: string;
   initialValues?: Record<string, string | number>;
@@ -113,7 +115,7 @@ export function SportView({
   previousStagnationCounts = {},
   initialLevel = 2,
   initialTrainingsart = '',
-  days, onSave, save,
+  days, onSave, save, updateDay,
 }: SportViewProps) {
   const [level, setLevel] = useState<1 | 2 | 3>(initialLevel);
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -278,7 +280,11 @@ export function SportView({
         <div className="tracker-view">
           {selectedSportArea ? (
             <div className="verwaltungsliste">
+              <small className="ht-info">{structure.kategorien.find(c=>c.bereichIds.includes(selectedSportArea.area.id))?.info}</small>
+              {selectedSportArea.area.info&&<small className="ht-info">{selectedSportArea.area.info}</small>}
               {selectedSportArea.trackers.map((tracker) => {
+                if(tracker.trackerTyp==='routine'&&!tracker.routine?.days.includes(weekday(date))&&!sessionFor(tracker,days.find(d=>d.datum===date)))return null
+                if(tracker.trackerTyp==='kosten')return <div key={tracker.id} className="sport-tracker"><BoundCost t={tracker} days={days} date={date} updateDay={updateDay}/></div>
 
                 return <div key={tracker.id} className="sport-tracker">
                   <TrackerFields t={tracker} days={days} date={date} save={save}

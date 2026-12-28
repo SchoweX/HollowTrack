@@ -10,13 +10,13 @@ export type Eingabetyp =
   | 'Uhrzeit'
   | 'Dauer'
   | 'Mehrfachauswahl';
-export type TrackerTyp = 'kosten' | 'notiz'
+export type TrackerTyp = 'routine' | 'kosten' | 'notiz'
   | 'standard'
   | 'training'
   | 'erinnerung'
   | 'schnellzaehler';
 
-export type TrackerDatentyp = 'Messwert' | 'Ereignis' | 'Notiz';
+export type TrackerDatentyp = 'Häkchen' | 'Messwert' | 'Ereignis' | 'Notiz';
 export type Datenquelle = 'manuell' | 'import' | 'externe-app';
 export type Feldwert = string | number | boolean | string[];
 export type Formularwert = Feldwert | undefined;
@@ -24,6 +24,7 @@ export type Formularwert = Feldwert | undefined;
 export type Wertebereich = { min?: number; max?: number; einheit?: string };
 export type Tracker = Extra & {
   archive?:ArchiveInfo;
+  info?:string; iconColor?:string;
   id: string;
   name: string;
   icon: string;
@@ -33,6 +34,7 @@ export type Tracker = Extra & {
   position: number;
   trackerTyp?: TrackerTyp;
   kostenFavoriten?: KostenFavorit[];
+  routine?:import('./routines').Plan;
   typ: Eingabetyp;
   datentyp: TrackerDatentyp;
   einheit?: string;
@@ -52,6 +54,7 @@ export type Tracker = Extra & {
 
 export type Kategorie = {
   archive?:ArchiveInfo;
+  info?:string; iconColor?:string;
   id: string;
   name: string;
   icon: string;
@@ -63,7 +66,9 @@ export type Kategorie = {
   selbsteinschaetzungName?: string;
 };
 export type Bereich = {
+  icon?:string;
   archive?:ArchiveInfo;
+  info?:string; iconColor?:string;
   id: string;
   name: string;
   aktiv: boolean;
