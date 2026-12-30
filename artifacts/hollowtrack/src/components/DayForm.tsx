@@ -1,7 +1,8 @@
 import {localDate} from '../utils'
 import { Mark } from './Palette'
 import {useClock} from './Routine'
-import {weekday,sessionFor,summary as progressOf} from '../routines'
+import {due} from '../schedule'
+import {scheduled,dailyTasks,weekday,sessionFor,summary as progressOf} from '../routines'
 import { BoundCost } from './CostTracker';
 import './CostTracker.css';
 import { useEffect, useRef, useState } from 'react';
@@ -75,7 +76,8 @@ export function DayForm({
   };
 
   const time=useClock();
-  const planned=(t:Tracker)=>t.trackerTyp!=='routine'||t.routine?.days.includes(weekday(date))||!!sessionFor(t,record)
+  const planned=(t:Tracker)=>t.datentyp==='Häkchen'?due(t.repeat,date)||recordValue(record,t)!==undefined:
+    t.trackerTyp!=='routine'||(t.routine&&scheduled(t.routine,date))||!!sessionFor(t,record)
   const categories = [...structure.kategorien].sort((a,b)=>a.position-b.position)
     .filter((category) => category.aktiv&&!category.archive)
     .map((category) => {
@@ -130,7 +132,11 @@ export function DayForm({
     );
   }, [date]);
 
-  const reminders=categories.flatMap(g=>g.areas.flatMap(a=>a.trackers)).filter(t=>t.trackerTyp==='routine'&&planned(t)&&date===localDate()&&t.routine?.alarm&&time>=t.routine.alarm&&(!sessionFor(t,record)||progressOf(sessionFor(t,record)!).percent!==100))
+  const reminders=categories.flatMap(g=>g.areas.flatMap(a=>a.trackers)).filter(t=>{
+    if(t.trackerTyp!=='routine'||!planned(t)||date!==localDate()||!t.routine?.alarm||time<t.routine.alarm)return false
+    const current=sessionFor(t,record)??{level:2,free:[0,6].includes(weekday(date)),tasks:dailyTasks(t.routine,date),done:[]}
+    return (progressOf(current).percent??100)<100
+  })
  const renderTracker = (tracker: Tracker) => !planned(tracker)?null:(
                       <div
                         className="field today-tracker-field"
@@ -189,7 +195,7 @@ export function DayForm({
                   <div className="today-area__trackers">
  {area.info&&<small className="ht-info">{area.info}</small>}
  {!trackers.length&&<small className="ht-info">Noch keine aktiven Tracker eingerichtet.</small>}
- {trackers.some(t=>t.datentyp==='Häkchen')&&<Checks trackers={trackers} record={record}/>}
+ {trackers.some(t=>t.datentyp==='Häkchen')&&<Checks trackers={trackers.filter(planned)} record={record}/>}
                     {area.name==='Schlaf' && trackers.some(t=>t.name==='Schlafdauer') ? <>
                       {trackers.filter(t=>t.name==='Schlafdauer').map(renderTracker)}
                       {trackers.some(t=>t.name!=='Schlafdauer') && <details className="sleep-details"><summary>Weitere Schlafwerte</summary><div className="today-area__trackers">{trackers.filter(t=>t.name!=='Schlafdauer').map(renderTracker)}</div></details>}
@@ -262,7 +268,8 @@ export function DayForm({
 }
 
 function Checks({trackers,record}:{trackers:Tracker[];record?:Tagesdatensatz}){
- const checks=trackers.filter(t=>t.datentyp==='Häkchen')
+ const checks=trackers.filter(t=>t.datentyp==='Häkchen'&&t.repeat?.unit!=='optional')
+ if(!checks.length)return null
  const done=checks.filter(t=>recordValue(record,t)===true).length
  return <small className="ht-info">Häkchen · {done} von {checks.length} erledigt · {Math.round(100*done/checks.length)} %</small>
 }

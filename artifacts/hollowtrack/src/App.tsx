@@ -1,5 +1,6 @@
 import type {Meta} from './components/Palette'
-import {validPlan,readSession} from './routines'
+import {validRepeat} from './schedule'
+import {validPlan,readSession,syncToday,type SavedPlan} from './routines'
 import {Insights} from './components/Insights'
 import './features.css'
 import {
@@ -158,6 +159,10 @@ function Home() {
   const [structure, setStructure] = useState<Struktur>(loadStructure);
   const [days, setDays] = useState<Tagesdatensatz[]>(loadDays);
   
+  useEffect(()=>{
+    const today=localDate()
+    setDays(current=>syncToday(current,structure.tracker,today))
+  },[structure.tracker])
   const [selectedDate, setSelectedDate] = useState(localDate);
   useEffect(()=>{
     let today=localDate();
@@ -326,7 +331,7 @@ function Home() {
   };
   const openEditTracker = (item: Tracker) => {
     setDraft({
-      scaleMin:item.scaleMin,scaleMax:item.scaleMax,notePlus:item.notePlus,metrics:item.metrics,
+      repeat:item.repeat,scaleMin:item.scaleMin,scaleMax:item.scaleMax,notePlus:item.notePlus,metrics:item.metrics,
       einheit:item.einheit,optionen:item.optionen});
     setCostRows(kostenEntwurf(item.kostenFavoriten)); setModalName(item.name); setParentId(structure.bereiche.find((area) => area.trackerIds.includes(item.id))?.id || ''); setInputType(item.typ); setDataType(item.datentyp); setErfassungsart(item.erfassungsart ?? 'einzelwert'); setTrackerTyp(item.trackerTyp ?? (item.erfassungsart === 'saetze' ? 'training' : 'standard')); setGewichtAktiv(
     item.trainingsgewichtAktiv ??
@@ -391,7 +396,7 @@ function Home() {
  }
   const { moveCategory } = createCategoryActions(setStructure);
 
-  const submitModal = (meta:Meta) => {
+  const submitModal = (meta:Meta,templates?:SavedPlan[]) => {
     const special=trackerTyp==="routine"||dataType==="Häkchen";
     if(modal?.type==='tracker'&&trackerTyp==='routine'&&meta.routine){
       const tasks=meta.routine.tasks.map(t=>({...t,name:t.name.trim()}))
@@ -403,7 +408,7 @@ function Home() {
       window.alert('Bitte alle Favoriten mit Name und gültigem Preis ausfüllen.');
       return;
     }
-    const details={...draft,...meta,
+    const details={...draft,...meta,repeat:dataType==='Häkchen'?draft.repeat:undefined,
       ...(trackerTyp==='kosten'
         ?{kostenFavoriten:costFavorites??[]}
         :{}),
@@ -415,6 +420,7 @@ function Home() {
     const value = modalName.trim(); if (!modal || (modal.mode !== 'move' && !value)) return;
     setStructure((current) => {
       const next = clone(current);
+      if(templates)next.routineTemplates=templates
       if (modal.mode === 'move') {
         const sourceCategory = next.kategorien.find((category) => category.bereichIds.includes(modal.id));
         const targetCategory = next.kategorien.find((category) => category.id === parentId);
@@ -686,7 +692,9 @@ const confirmDelete = () => {
       for(const el of [...restored.kategorien,...restored.bereiche,...restored.tracker]){
  for(const field of [el.icon,el.info,el.iconColor])if(field!=null&&typeof field!=='string')throw Error()
  }
+ if(restored.routineTemplates!==undefined&&(!Array.isArray(restored.routineTemplates)||restored.routineTemplates.some(x=>!x||typeof x.name!=='string'||!x.name.trim()||!validPlan(x.plan))))throw Error()
  for(const t of restored.tracker){
+ if(!validRepeat(t.repeat))throw Error()
  if(t.trackerTyp==='routine'&&(!t.routine||!validPlan(t.routine)))throw Error()
         if(t.metrics!=null&&!names(t.metrics))throw Error();
 
@@ -769,6 +777,14 @@ const confirmDelete = () => {
     }
 
     const result=mergeStructure(structure,add);
+    const saved=[...(structure.routineTemplates??[])]
+    for(const entry of add.routineTemplates??[]){
+      if(saved.some(v=>JSON.stringify(v.plan)===JSON.stringify(entry.plan)))continue
+      let name=entry.name, i=2
+      while(saved.some(v=>v.name===name))name=entry.name+' ('+(i++)+')'
+      saved.push({...entry,name})
+    }
+    if(saved.length)result.routineTemplates=saved
 
     for(const t of result.tracker){
       const other=add.tracker.find(x=>x.id===t.id);
@@ -838,7 +854,7 @@ const confirmDelete = () => {
   cycleCategoryIcon={cycleCategoryIcon}
   moveCategory={moveCategory}
   openMoveArea={openMoveArea}
-/>)}</div><section className="backup-panel"><div className="backup-panel__heading"><div><p className="module__eyebrow">Datensicherung</p><h3 className="backup-panel__title">Lokale Daten verwalten · 1.3.6</h3></div><FileJson size={22} /></div><p className="backup-warning">Die Daten werden nur auf diesem Gerät und in diesem Browser gespeichert. Regelmäßige JSON-Exporte werden empfohlen.</p><div className="backup-stats"><span><strong>{days.length}</strong> gespeicherte Tage</span><span>Letzte Sicherung: <strong>{formatDateTime(backupInfo.letzteSicherung)}</strong></span><span>Letzter Import: <strong>{formatDateTime(backupInfo.letzterImport)}</strong></span></div><div className="backup-actions"><button className="button button--primary" type="button" onClick={exportData}><Download size={15} />Daten als JSON exportieren</button><JsonFilePicker onFile={(file) => void prepareImport(file)} /></div>{notice&&<p role="status" style={{overflowWrap:'anywhere'}}>{notice}</p>}{importMessage ? <p className="save-success" role="status"><Check size={14} />{importMessage}</p> : null}{importPreview ? <div className="import-preview"><h3>Importvorschau</h3>
+/>)}</div><section className="backup-panel"><div className="backup-panel__heading"><div><p className="module__eyebrow">Datensicherung</p><h3 className="backup-panel__title">Lokale Daten verwalten · 1.3.7</h3></div><FileJson size={22} /></div><p className="backup-warning">Die Daten werden nur auf diesem Gerät und in diesem Browser gespeichert. Regelmäßige JSON-Exporte werden empfohlen.</p><div className="backup-stats"><span><strong>{days.length}</strong> gespeicherte Tage</span><span>Letzte Sicherung: <strong>{formatDateTime(backupInfo.letzteSicherung)}</strong></span><span>Letzter Import: <strong>{formatDateTime(backupInfo.letzterImport)}</strong></span></div><div className="backup-actions"><button className="button button--primary" type="button" onClick={exportData}><Download size={15} />Daten als JSON exportieren</button><JsonFilePicker onFile={(file) => void prepareImport(file)} /></div>{notice&&<p role="status" style={{overflowWrap:'anywhere'}}>{notice}</p>}{importMessage ? <p className="save-success" role="status"><Check size={14} />{importMessage}</p> : null}{importPreview ? <div className="import-preview"><h3>Importvorschau</h3>
 <p>{freshImport?'Die Struktur der Sicherung wird übernommen.':
 'Lokale Tracker, Zuordnungen und Archivstatus bleiben erhalten. Fehlende Tracker, Messfelder und Auswahloptionen werden ergänzt.'}</p>
 <p>Tage außerhalb der Datei bleiben unverändert. Bei Überschneidungen ist „Behalten“ vorausgewählt.</p><p>{importPreview.neueTage.length} neue Datensätze · {importPreview.konfliktTage.length} bereits vorhanden</p>{importPreview.konfliktTage.map((date) => <label className="import-conflict" key={date}><span>{formatDate(date)}</span><select value={importDecisions[date]} onChange={(event) => setImportDecisions((current) => ({ ...current, [date]: event.target.value as ImportKonflikt }))}><option value="behalten">Vorhandenen Eintrag behalten</option><option value="uebernehmen">Importierten Eintrag übernehmen</option><option value="zusammenfuehren">Datensätze zusammenführen</option></select></label>)}<div className="modal__actions"><button className="button button--quiet" type="button" onClick={() => setImportPreview(null)}>Import abbrechen</button><button className="button button--primary" type="button" onClick={executeImport}><Check size={14} />Import durchführen</button></div></div> : null}</section></>;

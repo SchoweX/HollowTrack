@@ -95,6 +95,7 @@ export type Levels={
   base:number;low:number;high:number;rest1:number;rest3:number
 };
 export type Struktur = {
+  routineTemplates?:import('./routines').SavedPlan[];
   levels?:Levels;
   version: 2;
   kategorien: Kategorie[];
@@ -140,6 +141,7 @@ export type Metric = {
   unit?:string; min?:number; max?:number; hidden?:boolean;
 };
 export type Extra = {
+  repeat?:import('./schedule').Repeat;
   scaleMin?:number;scaleMax?:number;
   notePlus?:'kurz'|'lang'; metrics?:Metric[];
   einheit?:string; optionen?:string[];

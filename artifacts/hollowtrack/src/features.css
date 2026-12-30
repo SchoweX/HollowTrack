@@ -236,3 +236,30 @@
 .app-shell .ht-cost .ht-cost-quick {
   touch-action: manipulation;
 }
+
+/* Routinen – Fortschritt und Fokus */
+.ht-room{border:1px solid #91ceff2e;border-radius:14px;padding:0 12px;background:#06152866;min-width:0;overflow-wrap:anywhere}
+.ht-room>summary{cursor:pointer;padding:13px 0;color:#d9ecff;font-weight:600}
+.ht-room[open]{padding-bottom:10px}
+.ht-room>summary .ht-xp{margin-top:9px}
+.ht-new .ht-star{display:flex;align-items:center;gap:8px;min-height:44px}
+.ht-new .ht-star input{width:20px;height:20px;accent-color:#7be6ff}
+.ht-score{display:flex;align-items:baseline;justify-content:space-between;color:#bbd4ed;font-variant-numeric:tabular-nums}
+.ht-score strong,.ht-check b{color:#8eecff}
+.ht-xp{border-radius:8px;position:relative;background-color:#041428;height:5px;box-shadow:0 0 0 1px #8adfff30}
+.ht-mainxp{height:11px;margin:0 1px 5px}
+.ht-xp>div{height:100%;border-radius:inherit;position:relative;background:linear-gradient(90deg,#397ef1,#58d7ff 72%,#95ffed);box-shadow:0 0 10px #63dfff44;transition:width .36s ease}
+.ht-xp:after{content:'';position:absolute;inset:0;background-image:linear-gradient(90deg,transparent calc(100% - 1px),#051a3599 0);background-size:inherit;border-radius:inherit}
+.ht-xp i{position:absolute;inset:0;border-radius:inherit;background:#a2efff;opacity:0;box-shadow:0 0 12px #61dfff;animation:htPulse .52s ease-out}
+.ht-xp i.ht-flare{background:white;box-shadow:0 0 18px #98ffff,0 0 9px #fff;animation-duration:.78s}
+.ht-xp i.ht-flare:after{content:'✧';position:absolute;right:0;top:-16px;color:#edffff;text-shadow:12px 4px #97ffff,-8px -3px #8bddff;animation:htSpark .7s ease-out}
+.ht-check span{overflow-wrap:anywhere;min-width:0}
+.ht-focus{display:grid;gap:8px}
+.ht-focus .ht-check{border:1px solid #86ddff33;border-radius:14px;padding:10px;background:#10335666}
+.ht-enter{animation:htSlide .25s ease-out}
+.ht-exit{animation:htLeave .21s ease-in both}
+@keyframes htPulse{0%,100%{opacity:0}35%{opacity:.94}}
+@keyframes htSpark{to{transform:translateY(-13px)}}
+@keyframes htSlide{from{opacity:0;transform:translateY(6px)}}
+@keyframes htLeave{to{opacity:0;transform:translateX(7px)}}
+@media(prefers-reduced-motion:reduce){.ht-xp i,.ht-xp i:after,.ht-enter,.ht-exit{animation:none!important}.ht-xp>div{transition:none}}

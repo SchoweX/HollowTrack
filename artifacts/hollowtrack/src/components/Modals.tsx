@@ -1,7 +1,9 @@
 import {useState} from 'react'
 import {RoutineEditor} from './Routine'
 import {Palette,type Meta} from './Palette'
-import {template,validPlan} from '../routines'
+import {RepeatEditor} from './RepeatEditor'
+import {validRepeat} from '../schedule'
+import {template,validPlan,type SavedPlan} from '../routines'
 import {ExtraEditor} from './TrackerFields';
 import type {Extra} from '../types';
 import { Check, Trash2, X } from "lucide-react";
@@ -64,11 +66,12 @@ export function Modal({
   setSelbsteinschaetzungAktiv: (value: boolean) => void;
   setSelbsteinschaetzungName: (value: string) => void;
   onClose: () => void;
-  onSubmit: (meta:Meta) => void;
+  onSubmit: (meta:Meta,templates?:SavedPlan[]) => void;
 }) {
   const item=modal.mode==='create'?undefined:
  (modal.type==='tracker'?structure.tracker:modal.type==='bereich'?structure.bereiche:structure.kategorien).find(x=>x.id===modal.id)
  const [meta,setMeta]=useState<Meta>({icon:item?.icon||(modal.type==='tracker'?'Activity':'FolderOpen'),info:item?.info??'',iconColor:item?.iconColor??''})
+ const [saved,setSaved]=useState(structure.routineTemplates??[])
  const [plan,setPlan]=useState(()=>item&&'routine' in item&&item.routine?item.routine:template())
  const isTracker = modal.type === "tracker" && (modal.mode==="create"||modal.mode==="edit");
   const isRename = modal.mode === "rename";
@@ -142,9 +145,10 @@ export function Modal({
           className="modal__form"
           onSubmit={(event) => {
             event.preventDefault();
+            if(isTracker&&dataType==='Häkchen'&&!validRepeat(draft.repeat)){alert('Bitte Intervall und Wochentage prüfen.');return}
             if(isTracker&&trackerTyp==='routine'){
- if(!validPlan(plan)){window.alert('Bitte mindestens einen Wochentag und eine Aufgabe mit Namen festlegen.');return}
- onSubmit({...meta,info:meta.info.trim(),routine:plan})
+ if(!validPlan(plan)){window.alert('Bitte mindestens einen Wochentag und eine Aufgabe mit Namen festlegen. Bitte auch die Wochentage der Aufgaben prüfen.');return}
+ onSubmit({...meta,info:meta.info.trim(),routine:plan},saved)
  }else onSubmit({...meta,info:meta.info.trim()});
           }}
         >
@@ -257,7 +261,7 @@ export function Modal({
                 </select>
               </label>
 
-              {trackerTyp==='routine'?<RoutineEditor plan={plan} set={setPlan}/>:trackerTyp==='kosten'||trackerTyp==='notiz'||trackerTyp==='schnellzaehler'?null:trackerTyp==='training'?(
+              {trackerTyp==='routine'?<RoutineEditor saved={saved} store={setSaved} plan={plan} set={setPlan}/>:trackerTyp==='kosten'||trackerTyp==='notiz'||trackerTyp==='schnellzaehler'?null:trackerTyp==='training'?(
                 <>
                   <p className="field__hint">
                     Für Übungen und andere Trainingswerte. Du kannst Werte
@@ -382,6 +386,7 @@ export function Modal({
         <small>Ganze Zahlen · Maximum größer als Minimum</small>
       </fieldset>
     </div>}
+  {extra&&dataType==='Häkchen'&&<RepeatEditor value={draft.repeat} set={repeat=>setDraft({...draft,repeat})}/>}
   {extra&&trackerTyp==='kosten'&&costEditor}
   {extra&&trackerTyp!=='routine'&&trackerTyp!=='kosten'&&<ExtraEditor draft={draft} set={setDraft}
             hideUnit={dataType==='Häkchen'} notes={trackerTyp==='notiz'} choices={choices}/>}

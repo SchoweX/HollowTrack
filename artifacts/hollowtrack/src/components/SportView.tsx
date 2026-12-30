@@ -1,5 +1,6 @@
 import {BoundCost} from './CostTracker'
-import {sessionFor,weekday} from '../routines'
+import {due} from '../schedule'
+import {sessionFor,scheduled} from '../routines'
 import {plan} from './LevelSettings';
 import {TrackerFields,type Write} from './TrackerFields';
 import {purpose} from '../trackerLogic';
@@ -283,7 +284,8 @@ export function SportView({
               <small className="ht-info">{structure.kategorien.find(c=>c.bereichIds.includes(selectedSportArea.area.id))?.info}</small>
               {selectedSportArea.area.info&&<small className="ht-info">{selectedSportArea.area.info}</small>}
               {selectedSportArea.trackers.map((tracker) => {
-                if(tracker.trackerTyp==='routine'&&!tracker.routine?.days.includes(weekday(date))&&!sessionFor(tracker,days.find(d=>d.datum===date)))return null
+                if(tracker.datentyp==='Häkchen'&&!due(tracker.repeat,date)&&days.find(d=>d.datum===date)?.messwerte[tracker.id]===undefined)return null
+                if(tracker.trackerTyp==='routine'&&(!tracker.routine||!scheduled(tracker.routine,date))&&!sessionFor(tracker,days.find(d=>d.datum===date)))return null
                 if(tracker.trackerTyp==='kosten')return <div key={tracker.id} className="sport-tracker"><BoundCost t={tracker} days={days} date={date} updateDay={updateDay}/></div>
 
                 return <div key={tracker.id} className="sport-tracker">

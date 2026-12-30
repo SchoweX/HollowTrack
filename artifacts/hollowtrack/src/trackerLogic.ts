@@ -46,6 +46,7 @@ export function extras(t:Tracker,d:Tagesdatensatz){
  const result=summary(session)
  lines.push('Stufe '+session.level+' · '+(session.free?'Frei':'Arbeit')+' · '+result.count+'/'+result.tasks.length)
  for(const x of result.tasks)lines.push((session.done.includes(x.id)?'✓ ':'○ ')+x.name)
+ for(const x of result.optional)if(session.done.includes(x.id))lines.push("✓ "+x.name+" · Bei Bedarf")
  }
   for(const m of t.metrics??[]){
     const v=d.messwerte[metricKey(t,m)];

@@ -136,7 +136,7 @@ export function TrackerFields({t,days,date,save,training}:{training?:Training;
     {t.icon&&t.icon!=='Activity'&&<Mark item={t}/>}
     {t.info&&<small className="ht-info">{t.info}</small>}
     {t.trackerTyp==='routine'?<Routine t={t} d={d} date={date} save={save}/>:t.datentyp==='Häkchen'?<div className="ht-tick-row">
- <label className="ht-check"><input type="checkbox" checked={value===true} onChange={e=>save(t.id,e.target.checked)}/><span>{t.name}</span></label>
+ <label className="ht-check"><input type="checkbox" checked={value===true} onChange={e=>save(t.id,e.target.checked)}/><span>{t.name}{t.repeat?.unit==='optional'?' · Bei Bedarf':''}</span></label>
  {value!==true&&<button type="button" onClick={()=>save(t.id,value===false?undefined:false)}>{value===false?'Nein · zurücksetzen':'Nein erfassen'}</button>}
  </div>:<>
     {t.trackerTyp==='notiz'&&<>
